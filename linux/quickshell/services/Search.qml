@@ -44,7 +44,22 @@ Singleton {
         { name: "Restart", alias: "reboot", glyph: "system-reboot-symbolic", keys: [], run: () => root.power("restart") },
         { name: "Shut down", alias: "off", glyph: "system-shutdown-symbolic", keys: [], run: () => root.power("shutdown") },
         { name: "Reload the desktop", alias: "rl", glyph: "view-refresh-symbolic", keys: [], run: () => Quickshell.reload(true) }
-    ]
+    ].concat(windowsInstalled
+        ? [{ name: "Restart into Windows", alias: "win", glyph: "computer-symbolic", keys: [], run: () => root.power("windows") }]
+        : [{ name: "Install Windows", alias: "win", glyph: "system-software-install-symbolic", keys: [], run: () => root.installWindows() }])
+
+    // Windows alongside Graphite: there once the firmware has its start-up entry.
+    property bool windowsInstalled: false
+    Process {
+        running: true
+        command: ["sh", "-c", "efibootmgr 2>/dev/null | grep -q ' Windows Boot Manager'"]
+        onExited: code => root.windowsInstalled = code === 0
+    }
+
+    // In a terminal, as it asks as it goes (windows/install-windows.sh).
+    function installWindows() {
+        Quickshell.execDetached(["kitty", "--title", "Install Windows", "-e", "bash", Quickshell.shellDir + "/../windows/install-windows.sh"]);
+    }
 
     // Lock is the shell's own lock screen; sleeping locks first, so waking asks for the password.
     function power(action) {
@@ -54,7 +69,9 @@ Singleton {
             sleep: ["sh", "-c", "sleep 0.5; systemctl suspend"],
             signout: ["hyprctl", "dispatch", "hl.dsp.exit()"], // Hyprland's own exit dispatcher
             restart: ["systemctl", "reboot"],
-            shutdown: ["systemctl", "poweroff"]
+            shutdown: ["systemctl", "poweroff"],
+            // The next start into Windows, once (no password), then a restart.
+            windows: ["sh", "-c", `${Updates.partsFirst}; pkexec /usr/local/lib/graphite/graphite-admin windows-restart && systemctl reboot`]
         };
         if (!commands[action]) return;
         if (action === "sleep") Quickshell.execDetached(commands[action]);

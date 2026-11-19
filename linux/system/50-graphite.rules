@@ -9,7 +9,10 @@ polkit.addRule(function (action, subject) {
     // own folder, onto their own drive.
     if (action.id == "org.graphite.admin") {
         var line = action.lookup("command_line") || "";
+        // And restarting into Windows, once: anyone at the computer could choose it as it
+        // starts anyway (graphite-admin windows-restart).
         if (line == "/usr/local/lib/graphite/graphite-admin steam-prefixes" ||
+            line == "/usr/local/lib/graphite/graphite-admin windows-restart" ||
             /^\/usr\/local\/lib\/graphite\/graphite-admin steam-prefixes-release \/dev\/[a-z0-9]+$/.test(line)) {
             return polkit.Result.YES;
         }

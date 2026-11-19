@@ -13,6 +13,10 @@ here="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
 
 install -d -m 755 /usr/local/lib/graphite /var/lib/graphite /var/lib/graphite/hints
 install -m 755 -o root -g root "$here/graphite-admin" "$here/system-update" "$here/aur-update" "$here/pin-check" /usr/local/lib/graphite/
+# Windows Setup's answers and the Return to Linux button, for graphite-admin windows-usb.
+install -d -m 755 /usr/local/lib/graphite/windows/oem/Graphite
+install -m 644 -o root -g root "$here/../windows/autounattend.xml" /usr/local/lib/graphite/windows/
+install -m 644 -o root -g root "$here"/../windows/oem/Graphite/*.ps1 /usr/local/lib/graphite/windows/oem/Graphite/
 
 # Signing in with a PIN: checked in front of the password, on the login screen (greetd) and
 # the lock screen (its own PAM service, graphite-lock).
@@ -53,7 +57,7 @@ sysctl -q -p /etc/sysctl.d/99-graphite-memory.conf 2>/dev/null || true
 # And apps that set up their own place in the system carry on too, from the next sign-in.
 install -D -m 644 "$here/user-manager.conf" /etc/systemd/user.conf.d/50-graphite.conf
 # What was installed, so the Updates page can tell when the repository's copy has moved on.
-cat "$here"/graphite-admin "$here"/system-update "$here"/aur-update "$here"/pin-check "$here"/boot-setup.sh "$here"/*.service "$here"/*.timer "$here"/*.policy "$here"/*.rules "$here"/*.conf | sha256sum | cut -d' ' -f1 > /var/lib/graphite/system-parts
+cat "$here"/graphite-admin "$here"/system-update "$here"/aur-update "$here"/pin-check "$here"/boot-setup.sh "$here"/*.service "$here"/*.timer "$here"/*.policy "$here"/*.rules "$here"/*.conf "$here"/../windows/autounattend.xml "$here"/../windows/oem/Graphite/*.ps1 | sha256sum | cut -d' ' -f1 > /var/lib/graphite/system-parts
 chmod 644 /var/lib/graphite/system-parts
 
 # A quiet start (boot-setup.sh): on machines installed before it existed, with the splash's

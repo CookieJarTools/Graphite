@@ -84,7 +84,7 @@ FocusScope {
         { name: "Sleep", action: "sleep", glyph: "system-suspend-symbolic", confirm: false },
         { name: "Restart", action: "restart", glyph: "system-reboot-symbolic", confirm: true },
         { name: "Shut down", action: "shutdown", glyph: "system-shutdown-symbolic", confirm: true }
-    ]
+    ].concat(Search.windowsInstalled ? [{ name: "Restart into Windows", action: "windows", glyph: "computer-symbolic", confirm: true }] : [])
 
     function pressPower(power) {
         if (power.confirm && pendingPower !== power.action) {
@@ -538,7 +538,7 @@ FocusScope {
 
             UiText {
                 visible: !root.compact
-                text: root.pendingPower ? "Press again to " + root.powerActions.find(power => power.action === root.pendingPower).name.toLowerCase() : root.userName
+                text: root.pendingPower ? "Press again to " + root.powerActions.find(power => power.action === root.pendingPower).name.replace(/^./, first => first.toLowerCase()) : root.userName
                 color: root.pendingPower ? Theme.accentText : Theme.ink
                 font.weight: Theme.labelWeight
             }
