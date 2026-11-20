@@ -1,5 +1,6 @@
 // Control Panel: System. What the computer is and Graphite Desk's version, the way to its
-// storage (CpStorage.qml), and a way to reload the desktop.
+// storage (CpStorage.qml), Windows alongside it (installing it, or restarting into it), and a
+// way to reload the desktop.
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -50,6 +51,47 @@ ColumnLayout {
             hint: "What's taking up space on your drives, and what can go"
             opens: true
             onClicked: ShellState.settingsPage = "storage"
+        }
+    }
+
+    // Windows alongside Graphite (windows/install-windows.sh), or a restart into it once it's in.
+    CpSection {
+        title: "Windows"
+
+        CpRow {
+            visible: !Search.windowsInstalled
+            glyph: "system-software-install-symbolic"
+            label: "Install Windows"
+            hint: "For games whose anti-cheat won't run on Linux. Makes a USB stick of Windows Setup (8 GB or more) and restarts into it."
+            PillButton {
+                text: "Install"
+                onClicked: Search.installWindows()
+            }
+        }
+
+        CpRow {
+            id: windowsRow
+            property bool confirming: false
+            visible: Search.windowsInstalled
+            glyph: "computer-symbolic"
+            label: "Restart into Windows"
+            hint: "Starts Windows this once. Its desktop has a Return to Linux button."
+            PillButton {
+                text: windowsRow.confirming ? "Restart now" : "Restart"
+                onClicked: {
+                    if (!windowsRow.confirming) {
+                        windowsRow.confirming = true;
+                        confirmTimeout.restart();
+                        return;
+                    }
+                    Search.power("windows");
+                }
+            }
+            Timer {
+                id: confirmTimeout
+                interval: 3000
+                onTriggered: windowsRow.confirming = false
+            }
         }
     }
 
