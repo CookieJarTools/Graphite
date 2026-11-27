@@ -858,6 +858,9 @@ ipcMain.on('taskbar-click', (_e, hwnd) => {
   else sendToHelper('activate ' + hwnd);
 });
 
+// The × on a hover preview: ask that one window to close (it may ask to save first).
+ipcMain.on('taskbar-close-window', (_e, hwnd) => sendToHelper('closewin ' + hwnd));
+
 // A pinned app that is not running: start it.
 ipcMain.on('taskbar-launch', (_e, key) => {
   if (apps.some((entry) => entry.id === key)) launchApp(key);

@@ -84,6 +84,7 @@ function applyState(state) {
   showLabels = state.showLabels;
   if (openRef && !itemByRef(openRef)) closePopover();
   render();
+  refreshPreviews();
 }
 
 // ---------- acting on an app ----------
@@ -267,7 +268,7 @@ function showPreviews(app, pill) {
   // Windows cannot draw a minimised window, so those show the app's icon instead.
   previews.innerHTML = app.windows.slice(0, 4).map((window) => {
     const well = window.minimized ? `<div class="well minimized">${iconMarkup(app)}<span>Minimised</span></div>` : '<div class="well"></div>';
-    return `<div class="preview" data-hwnd="${escapeHtml(window.hwnd)}" data-minimized="${window.minimized ? 1 : 0}"><div class="title">${app.icon ? `<img src="${fileUrl(app.icon)}" draggable="false">` : ''}<span>${escapeHtml(window.title)}</span></div>${well}</div>`;
+    return `<div class="preview" data-hwnd="${escapeHtml(window.hwnd)}" data-minimized="${window.minimized ? 1 : 0}"><div class="title">${app.icon ? `<img src="${fileUrl(app.icon)}" draggable="false">` : ''}<span>${escapeHtml(window.title)}</span><button class="close" aria-label="Close window" title="Close window"><svg class="i" viewBox="0 0 16 16"><path d="m4.5 4.5 7 7M11.5 4.5l-7 7"/></svg></button></div>${well}</div>`;
   }).join('');
   previews.hidden = false;
   placeAbove(previews, pill);
@@ -297,9 +298,29 @@ function hidePreviews(reason = 'pointer left the pill') {
 previews.addEventListener('click', (event) => {
   const card = event.target.closest('[data-hwnd]');
   if (!card) return;
+  // The previews stay open after a close, so the app's other windows can be closed too;
+  // the next taskbar state drops the closed card (refreshPreviews).
+  if (event.target.closest('.close')) {
+    window.api.taskbarCloseWindow(card.dataset.hwnd);
+    return;
+  }
   hidePreviews();
   window.api.taskbarClick(card.dataset.hwnd);
 });
+
+// Keep open previews in step with the app's windows as they close or open.
+function refreshPreviews() {
+  if (!previewRef) return;
+  const app = itemByRef(previewRef);
+  const pill = pillFor(previewRef);
+  if (!app || !pill || app.windows.length === 0) {
+    hidePreviews('the app has no windows left');
+    return;
+  }
+  const shownWindows = [...previews.querySelectorAll('.preview')].map((card) => card.dataset.hwnd).join(' ');
+  const currentWindows = app.windows.slice(0, 4).map((window) => window.hwnd).join(' ');
+  if (shownWindows !== currentWindows) showPreviews(app, pill);
+}
 
 appsElement.addEventListener('mouseover', (event) => scheduleUpdate(event.target.closest('.item')));
 previews.addEventListener('mouseenter', () => clearTimeout(previewTimer));

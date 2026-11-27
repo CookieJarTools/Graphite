@@ -112,6 +112,7 @@ contextBridge.exposeInMainWorld('api', {
   taskbarMerge: (sourceRef, targetRef) => ipcRenderer.send('taskbar-merge', sourceRef, targetRef),
   taskbarRename: (id, name) => ipcRenderer.send('taskbar-rename', id, name),
   taskbarPreview: (slots) => ipcRenderer.send('taskbar-preview', slots),
+  taskbarCloseWindow: (hwnd) => ipcRenderer.send('taskbar-close-window', hwnd),
   taskbarCursor: () => ipcRenderer.invoke('taskbar-cursor'),
   onTaskbarRename: (cb) => ipcRenderer.on('taskbar-rename', (_e, id) => cb(id)),
 });

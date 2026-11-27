@@ -1,6 +1,7 @@
 // Live pictures of a running app's windows (up to four), over its pill after a moment's
-// hover; a click brings that window forward. They stay while the pointer is on the pill or
-// on them, and go a little after it leaves both (Bar.qml times that).
+// hover; a click brings that window forward, its × closes just that window. They stay while
+// the pointer is on the pill or on them, and go a little after it leaves both (Bar.qml
+// times that).
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -66,7 +67,13 @@ PanelWindow {
                     implicitWidth: 220
                     implicitHeight: 156
                     radius: Theme.radiusMd
-                    color: mouse.containsMouse ? Theme.surface300 : "transparent"
+                    color: cardHover.hovered ? Theme.surface300 : "transparent"
+
+                    // A HoverHandler rather than the MouseArea's hover, so the card stays lit
+                    // while the pointer is on its close button.
+                    HoverHandler {
+                        id: cardHover
+                    }
 
                     ColumnLayout {
                         anchors.fill: parent
@@ -75,6 +82,7 @@ PanelWindow {
 
                         RowLayout {
                             Layout.fillWidth: true
+                            Layout.rightMargin: closeButton.width
                             spacing: Theme.space2
 
                             IconImage {
@@ -140,6 +148,36 @@ PanelWindow {
                         onClicked: {
                             root.bar.previewRef = "";
                             Taskbar.focusWindow(card.modelData.hwnd);
+                        }
+                    }
+
+                    // Above the MouseArea so its click closes the window instead of focusing it.
+                    // The previews stay open, and the card goes once the window has closed.
+                    Rectangle {
+                        id: closeButton
+                        anchors.top: parent.top
+                        anchors.right: parent.right
+                        anchors.topMargin: Theme.space2 - 2
+                        anchors.rightMargin: Theme.space2 - 2
+                        width: 20
+                        height: 20
+                        radius: Theme.radiusSm
+                        opacity: cardHover.hovered ? 1 : 0
+                        color: closeMouse.containsMouse ? Theme.surface200 : "transparent"
+                        Behavior on color { ColorAnimation { duration: Theme.durationInstant } }
+
+                        Glyph {
+                            anchors.centerIn: parent
+                            implicitSize: 12
+                            name: "window-close-symbolic"
+                            tint: closeMouse.containsMouse ? Theme.ink : Theme.inkMuted
+                        }
+
+                        MouseArea {
+                            id: closeMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            onClicked: Taskbar.closeWindow(card.modelData.hwnd)
                         }
                     }
                 }
