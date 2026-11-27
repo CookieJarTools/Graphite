@@ -124,6 +124,7 @@ ShellRoot {
     TaskView {}
     CaptureTool {}
     VolumePopup {}
+    MusicPlayer {}
 
     LockScreen {}
 

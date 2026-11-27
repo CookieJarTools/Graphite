@@ -16,7 +16,7 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 packages=(
     # The desktop
-    hyprland quickshell qt6-wayland qt6-svg xdg-desktop-portal-hyprland hyprpolkitagent hyprlock
+    hyprland quickshell qt6-wayland qt6-svg qt6-multimedia qt6-multimedia-ffmpeg ffmpeg xdg-desktop-portal-hyprland hyprpolkitagent hyprlock
     # Look
     papirus-icon-theme adwaita-icon-theme capitaine-cursors inter-font ttf-jetbrains-mono dconf
     # Apps' saved sign-ins (system/session.sh)

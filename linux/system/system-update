@@ -50,8 +50,8 @@ if [ "${PIPESTATUS[0]}" -ne 0 ]; then
 fi
 
 # What the desktop has come to need since older machines were installed: the keyring for apps'
-# saved sign-ins (session.sh).
-pacman -S --needed --noconfirm gnome-keyring >>"$log" 2>&1 || true
+# saved sign-ins (session.sh), and Qt's audio module and ffmpeg for the music player.
+pacman -S --needed --noconfirm gnome-keyring qt6-multimedia qt6-multimedia-ffmpeg ffmpeg >>"$log" 2>&1 || true
 
 # Apps from the AUR, against the packages just updated: its steps, and what couldn't be updated.
 if [ -x /usr/local/lib/graphite/aur-update ]; then

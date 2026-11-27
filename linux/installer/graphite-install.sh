@@ -225,7 +225,7 @@ install_steps() {
         base linux linux-firmware linux-headers sudo nano man-db $(cpu_microcode)
         networkmanager network-manager-applet networkmanager-openvpn bluez bluez-utils
         pipewire wireplumber pipewire-pulse pipewire-alsa
-        hyprland quickshell qt6-wayland qt6-svg xdg-desktop-portal-hyprland xdg-desktop-portal-gtk hyprpolkitagent
+        hyprland quickshell qt6-wayland qt6-svg qt6-multimedia qt6-multimedia-ffmpeg ffmpeg xdg-desktop-portal-hyprland xdg-desktop-portal-gtk hyprpolkitagent
         hypridle hyprsunset brightnessctl
         greetd papirus-icon-theme adwaita-icon-theme capitaine-cursors inter-font ttf-jetbrains-mono noto-fonts noto-fonts-emoji dconf gnome-keyring
         kitty nautilus firefox libnotify grim

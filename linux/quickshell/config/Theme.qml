@@ -192,15 +192,17 @@ Singleton {
 
     readonly property var drawnIcons: {
         const names = [
-            "airplane-mode", "application-x-executable", "audio-volume-high", "audio-volume-muted",
+            "airplane-mode", "application-x-executable", "audio-volume-high", "audio-volume-low",
+            "audio-volume-muted", "audio-x-generic",
             "avatar-default", "battery-good", "bluetooth-active", "computer", "dialog-error",
             "dialog-information", "dialog-warning", "drive-harddisk", "edit-clear-all",
-            "edit-delete", "emblem-system", "folder", "go-down", "go-next", "go-previous", "go-up",
+            "edit-delete", "emblem-favorite", "emblem-system", "folder", "go-down", "go-next", "go-previous", "go-up",
             "input-keyboard", "list-add", "media-playback-pause", "media-playback-start",
+            "media-playlist-repeat", "media-playlist-repeat-song", "media-playlist-shuffle",
             "media-skip-backward", "media-skip-forward", "network-wired", "network-wireless",
             "network-wireless-signal-excellent", "night-light", "notifications", "object-select",
             "pan-down", "pan-end", "pan-start", "pan-up", "preferences-desktop-appearance",
-            "preferences-system-time", "security-high", "software-update-available", "speedometer",
+            "preferences-system-time", "security-high", "sidebar-show", "software-update-available", "speedometer", "starred",
             "system-lock-screen", "system-log-out", "system-reboot", "system-run", "system-search",
             "system-shutdown", "system-software-install", "system-suspend",
             "utilities-system-monitor", "video-display", "view-app-grid", "view-list-bullet",

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Makes install-app.sh the opener for app downloads (.deb, AppImage, Flatpak, Arch packages),
-# so the browser's "Open" or a double click in Files installs them; folders, pictures, PDFs and
+# so the browser's "Open" or a double click in Files installs them; audio files open in the
+# shell's music player (../music/open.sh), which is in the launcher as Music too; folders, pictures, PDFs and
 # videos open in the desktop's own apps; Files gets folder sizes, a Drives place and Delete
 # Permanently; and adds Flathub for the app store. The shell runs this at start; it is quick and safe to repeat.
 here="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
@@ -23,6 +24,23 @@ MimeType=$(tr ' ' ';' <<<"$types" | tr -s ';');
 ENTRY
 
 command -v xdg-mime >/dev/null && xdg-mime default graphite-install.desktop $types
+
+audio="audio/mpeg audio/mp3 audio/x-mp3 audio/flac audio/x-flac audio/ogg audio/x-vorbis+ogg audio/vorbis \
+audio/opus audio/x-opus+ogg audio/wav audio/x-wav audio/vnd.wave audio/mp4 audio/x-m4a audio/aac audio/x-aac \
+audio/x-aiff audio/aiff audio/x-ms-wma audio/x-ape audio/x-wavpack audio/x-matroska audio/webm audio/x-musepack"
+
+cat > "$applications/graphite-music.desktop" <<ENTRY
+[Desktop Entry]
+Type=Application
+Name=Music
+Comment=Play music, favourites and playlists
+Icon=audio-x-generic
+Exec=bash "$here/../music/open.sh" %f
+Categories=AudioVideo;Audio;Player;
+MimeType=$(tr ' ' ';' <<<"$audio" | tr -s ';');
+ENTRY
+
+command -v xdg-mime >/dev/null && xdg-mime default graphite-music.desktop $audio
 
 # Folders, pictures, documents and videos open in the desktop's own apps rather than in the
 # terminal (Kitty's "kitty-open" claims folders, pictures and text); a choice of the person's own stays.
