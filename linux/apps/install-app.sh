@@ -418,6 +418,12 @@ install_archive() {
         find "$inner" -mindepth 1 -maxdepth 1 -exec mv -t "$target" {} +
         rmdir "$inner"
     fi
+    # A .zip made on Windows keeps no "runnable" marks (Irony Mod Manager's, say): its Linux
+    # programs are given them back, found by what they are rather than by their names.
+    if [ -z "$(find "$target" -maxdepth 2 -type f -perm -u+x -print -quit 2>/dev/null)" ]; then
+        find "$target" -maxdepth 2 -type f ! -name '*.so' ! -name '*.so.*' -exec sh -c \
+            'for f; do [ "$(head -c 4 "$f" | od -An -c | tr -d " ")" = "177ELF" ] && chmod u+x,go+rx "$f"; done' sh {} +
+    fi
 
     entry="$(find "$target" -maxdepth 4 -name '*.desktop' -path '*applications*' 2>/dev/null | head -1)"
     [ -n "$entry" ] || entry="$(find "$target" -maxdepth 2 -name '*.desktop' 2>/dev/null | head -1)"
@@ -432,13 +438,20 @@ install_archive() {
         local candidates
         candidates="$(find "$target" "$target/bin" -maxdepth 1 -type f -perm -u+x 2>/dev/null \
             | grep -v -E '/(lib|.*\.so(\..*)?|chrome-sandbox|chrome_crashpad_handler|crashpad_handler|.*[-_]helper.*|uninstall.*|.*\.(sh|py|txt|md|json))$' || true)"
-        program="$(printf '%s\n' "$candidates" | grep -i -E "/$(printf '%s' "$name" | tr 'A-Z' 'a-z' | cut -c1-4)[^/]*$" | head -1)"
+        # Named exactly like the app first (IronyModManager, not IronyModManager.Updater), then
+        # the shortest name that starts like it.
+        program="$(printf '%s\n' "$candidates" | grep -i -x -F "$target/$name" | head -1)"
+        [ -n "$program" ] || program="$(printf '%s\n' "$candidates" | grep -i -x -F "$target/bin/$name" | head -1)"
+        [ -n "$program" ] || program="$(printf '%s\n' "$candidates" | grep -i -E "/$(printf '%s' "$name" | tr 'A-Z' 'a-z' | cut -c1-4)[^/]*$" | awk '{ print length, $0 }' | sort -n | cut -d' ' -f2- | head -1)"
         [ -n "$program" ] || program="$(printf '%s\n' "$candidates" | grep . | xargs -r -d '\n' ls -S 2>/dev/null | head -1)"
     fi
     [ -n "$program" ] || { rm -rf "$target"; fail "There's no program in $base to open."; }
 
-    # A window of its own, or the terminal: what it's built on says (with no launcher entry).
-    if [ -z "$entry" ] && ! ldd "$program" 2>/dev/null | grep -q -E 'lib(gtk|Qt|X11|xcb|wayland-client|EGL|GL|nss3|SDL)'; then
+    # A window of its own, or the terminal: what it's built on says (with no launcher entry),
+    # either linked to it or brought along beside it (a .NET or Java app loads its toolkit
+    # later: Avalonia and Skia for Irony Mod Manager).
+    if [ -z "$entry" ] && ! ldd "$program" 2>/dev/null | grep -q -E 'lib(gtk|Qt|X11|xcb|wayland-client|EGL|GL|nss3|SDL)' &&
+        [ -z "$(find "$target" -maxdepth 2 -type f \( -iname 'Avalonia*.dll' -o -iname 'libSkiaSharp*' -o -iname 'libQt*' -o -iname 'libgtk*' -o -iname 'libSDL*' -o -iname 'libX11*' -o -iname 'libGL*' -o -iname '*.pak' -o -iname 'libjawt*' -o -iname 'libgdx*' -o -iname 'UnityPlayer.so' \) -print -quit 2>/dev/null)" ]; then
         terminal=true
     fi
     if $terminal; then
