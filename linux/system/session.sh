@@ -35,6 +35,18 @@ if [ ! -f "$portals" ]; then
     printf '[preferred]\ndefault=hyprland;gtk\norg.freedesktop.impl.portal.Settings=gtk\norg.freedesktop.impl.portal.FileChooser=gtk\n' > "$portals"
 fi
 
+# One document portal only. A second D-Bus session (dbus-run-session, as tests start) would
+# start its own on the same folder, $XDG_RUNTIME_DIR/doc, unmounting the session's as it
+# starts and its own as it ends: no app from Flathub opens after that, and the ones open lose
+# their files. The session's bus starts the portal through systemd (SystemdService) and never
+# reads Exec; any other bus does, and is refused. portal-guard.sh puts the folder back should
+# it go some other way.
+services="$HOME/.local/share/dbus-1/services"
+if [ ! -f "$services/org.freedesktop.portal.Documents.service" ]; then
+    mkdir -p "$services"
+    printf '[D-BUS Service]\nName=org.freedesktop.portal.Documents\nExec=/bin/false\nSystemdService=xdg-document-portal.service\n' > "$services/org.freedesktop.portal.Documents.service"
+fi
+
 if [ -e /sys/module/nvidia ] && command -v flatpak >/dev/null; then
     (
         flatpak override --user --env=WEBKIT_DISABLE_DMABUF_RENDERER=1 com.modrinth.ModrinthApp 2>/dev/null

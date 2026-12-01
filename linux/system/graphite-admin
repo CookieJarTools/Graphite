@@ -31,6 +31,11 @@
 #                                        (no password: 50-graphite.rules)
 #   steam-prefixes-release PARTITION     that place let go on one partition, before it's
 #                                        disconnected (no password either)
+#   windows-usb DISK ISO                 a USB stick emptied and made Windows Setup, from the
+#                                        asker's own Windows 11 ISO, with Graphite's answers
+#                                        (windows/), and the next start set to it
+#   windows-restart                      the next start set to Windows, once (no password:
+#                                        50-graphite.rules)
 #   install                              Graphite's system parts again, from /opt/graphite-desk
 set -euo pipefail
 
@@ -379,6 +384,98 @@ case "$verb" in
         part="${1:-}"
         [[ "$part" =~ ^/dev/[a-z0-9]+$ ]] && [ -b "$part" ] || { echo "Not a partition." >&2; exit 2; }
         release_steam_prefixes "$part"
+        ;;
+    windows-usb)
+        # A USB stick made Windows Setup (windows/install-windows.sh asks for it): one FAT32
+        # partition, which every PC's firmware starts from, with the ISO's files on it and
+        # install.wim split in parts under FAT32's 4 GB a file (wimlib), Graphite's answers
+        # (autounattend.xml) and the Return to Linux button for Windows (C:\Graphite, through
+        # sources\$OEM$\$1). Then a start-up entry for the stick, the next start only.
+        disk="${1:-}"; iso="${2:-}"
+        [[ "$disk" =~ ^/dev/sd[a-z]+$ ]] && [ "$(lsblk -dno TYPE "$disk" 2>/dev/null)" = disk ] || { echo "Not a drive." >&2; exit 2; }
+        [ "$(lsblk -dno TRAN "$disk")" = usb ] || { echo "That isn't a USB drive." >&2; exit 2; }
+        not_system_drive "$disk"
+        [ "$(lsblk -bdno SIZE "$disk")" -ge 7000000000 ] || { echo "The USB stick needs 8 GB or more." >&2; exit 2; }
+        # Only an ISO of the asker's own, never another file of the system's.
+        uid="${PKEXEC_UID:-}"
+        [[ "$uid" =~ ^[0-9]+$ ]] || { echo "Only for the person asking." >&2; exit 2; }
+        iso="$(realpath -e -- "$iso" 2>/dev/null)" || { echo "No such ISO." >&2; exit 2; }
+        [ -f "$iso" ] && [[ "$iso" == *.[iI][sS][oO] ]] && [ "$(stat -c %u "$iso")" = "$uid" ] || { echo "Not an ISO of yours." >&2; exit 2; }
+        answers=/usr/local/lib/graphite/windows
+        [ -f "$answers/autounattend.xml" ] || { echo "Graphite's Windows answers aren't installed." >&2; exit 1; }
+        needs wimlib-imagex wimlib
+        needs sgdisk gptfdisk
+        needs mkfs.fat dosfstools
+        needs efibootmgr efibootmgr
+
+        work="$(mktemp -d /run/graphite-windows.XXXXXX)"
+        mkdir "$work/iso" "$work/usb"
+        finish() {
+            umount -q "$work/usb" 2>/dev/null || true
+            umount -q "$work/iso" 2>/dev/null || true
+            rmdir "$work/usb" "$work/iso" "$work" 2>/dev/null || true
+        }
+        trap finish EXIT
+        mount -o loop,ro "$iso" "$work/iso" || { echo "That ISO couldn't be opened." >&2; exit 1; }
+        wim="$work/iso/sources/install.wim"
+        [ -f "$work/iso/efi/boot/bootx64.efi" ] && [ -f "$wim" ] || { echo "That isn't a Windows 11 ISO for x64 PCs." >&2; exit 1; }
+        wimlib-imagex info "$wim" "Windows 11 Home" >/dev/null 2>&1 || { echo "That ISO has no Windows 11 Home." >&2; exit 1; }
+        [ "$(lsblk -bdno SIZE "$disk")" -gt "$(( $(du -sb "$work/iso" | cut -f1) + 200000000 ))" ] || { echo "That USB stick is too small for this ISO." >&2; exit 2; }
+
+        echo "Erasing the USB stick..."
+        release_steam_prefixes "$disk"
+        for part in $(lsblk -lnpo NAME "$disk"); do
+            umount -q "$part" 2>/dev/null || true
+        done
+        wipefs -aq "$disk"
+        sgdisk --zap-all "$disk" >/dev/null
+        sgdisk -n 1:0:0 -t 1:0700 -c "1:Windows Setup" "$disk" >/dev/null
+        partprobe "$disk"; udevadm settle
+        part="$(lsblk -lnpo NAME,TYPE "$disk" | awk '$2=="part" {print $1; exit}')"
+        [ -b "$part" ] || { echo "The USB stick's new partition didn't appear." >&2; exit 1; }
+        mkfs.fat -F 32 -n WINSETUP "$part" >/dev/null
+        mount "$part" "$work/usb"
+
+        echo "Copying Windows Setup..."
+        for entry in "$work/iso"/*; do
+            [ "$(basename "$entry")" = sources ] || cp -r --no-preserve=all "$entry" "$work/usb/"
+        done
+        mkdir "$work/usb/sources"
+        for entry in "$work/iso/sources"/*; do
+            [ "$(basename "$entry")" = install.wim ] || cp -r --no-preserve=all "$entry" "$work/usb/sources/"
+        done
+        echo "Copying Windows itself, in parts..."
+        wimlib-imagex split "$wim" "$work/usb/sources/install.swm" 3800 >/dev/null
+        cp --no-preserve=all "$answers/autounattend.xml" "$work/usb/"
+        mkdir -p "$work/usb/sources/\$OEM\$/\$1"
+        cp -r --no-preserve=all "$answers/oem/Graphite" "$work/usb/sources/\$OEM\$/\$1/"
+        # Graphite's own start-up entry, by name, for Return to Linux to find from Windows.
+        current="$(efibootmgr | sed -n 's/^BootCurrent: //p')"
+        efibootmgr | sed -n "s/^Boot$current\*\? \([^\t]*\).*/\1/p" | sed 's/[[:space:]]*$//' > "$work/usb/sources/\$OEM\$/\$1/Graphite/linux-entry.txt"
+        echo "Finishing writing to the USB stick..."
+        sync
+        umount "$work/usb"
+
+        # The next start, only, from the stick: its own entry, kept out of the start-up order.
+        efibootmgr | awk '/ Windows Setup \(USB\)/ {print substr($1, 5, 4)}' | while read -r old; do
+            efibootmgr -q -b "$old" -B || true
+        done
+        order="$(efibootmgr | sed -n 's/^BootOrder: //p')"
+        efibootmgr -q -c -d "$disk" -p 1 -l '\EFI\BOOT\BOOTX64.EFI' -L 'Windows Setup (USB)'
+        [ -n "$order" ] && efibootmgr -q -o "$order"
+        entry="$(efibootmgr | awk '/ Windows Setup \(USB\)/ {print substr($1, 5, 4); exit}')"
+        [ -n "$entry" ] || { echo "The USB stick is ready, but the computer wouldn't take a start-up entry for it. Press F12 as it starts and choose the USB stick." >&2; exit 1; }
+        efibootmgr -q -n "$entry"
+        ;;
+    windows-restart)
+        # The next start, only, into Windows (Windows Boot Manager); the stick's entry from
+        # setting Windows up let go, as it's no longer needed.
+        entry="$(efibootmgr | awk '/ Windows Boot Manager/ {print substr($1, 5, 4); exit}')"
+        [ -n "$entry" ] || { echo "Windows isn't installed on this computer." >&2; exit 2; }
+        efibootmgr | awk '/ Windows Setup \(USB\)/ {print substr($1, 5, 4)}' | while read -r old; do
+            efibootmgr -q -b "$old" -B || true
+        done
+        efibootmgr -q -n "$entry"
         ;;
     install)
         bash /opt/graphite-desk/linux/system/install.sh

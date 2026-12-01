@@ -15,6 +15,11 @@ log="$logs/${id//\//_}.log"
 [ -f "$log" ] && [ "$(wc -l < "$log")" -gt 400 ] && tail -200 "$log" > "$log.tmp" && mv "$log.tmp" "$log"
 echo "== $(date '+%F %T') $*" >> "$log"
 
+# Apps from Flathub don't start without the document portal's folder (portal-guard.sh keeps it
+# there; this is for the moment before it has).
+doc="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/doc"
+case "$*" in *flatpak*) mountpoint -q "$doc" || { systemctl --user restart xdg-document-portal.service; sleep 1; } ;; esac
+
 started=$(date +%s)
 unit="app-graphite-${id//[^a-zA-Z0-9]/_}-$$"
 # What it reads from the disk, noted once it is up, so that next time it's in memory before it's
