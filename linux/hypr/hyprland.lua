@@ -30,6 +30,8 @@ hl.on("hyprland.start", function()
     -- Files, started in the background so its window opens at once when asked for.
     hl.exec_cmd("nautilus --gapplication-service")
     hl.exec_cmd("bash \"$HOME/.config/quickshell/graphite/../system/autostart.sh\"")
+    -- Apps from Flathub stop opening when the document portal's folder goes: it's put back.
+    hl.exec_cmd("bash \"$HOME/.config/quickshell/graphite/../system/portal-guard.sh\"")
     -- Title bars (below): built again whenever they didn't load, as after an update to Hyprland
     -- or its libraries (build.sh returns at once when its build is current).
     hl.exec_cmd("bash \"$HOME/.config/quickshell/graphite/../hypr/titlebars/build.sh\" >/dev/null 2>&1 && { hyprctl plugin list | grep -q hyprbars || { hyprctl plugin load \"" .. titlebars .. "\" && hyprctl reload; }; }")
