@@ -84,7 +84,11 @@ FocusScope {
         { name: "Sleep", action: "sleep", glyph: "system-suspend-symbolic", confirm: false },
         { name: "Restart", action: "restart", glyph: "system-reboot-symbolic", confirm: true },
         { name: "Shut down", action: "shutdown", glyph: "system-shutdown-symbolic", confirm: true }
-    ].concat(Search.windowsInstalled ? [{ name: "Restart into Windows", action: "windows", glyph: "computer-symbolic", confirm: true }] : [])
+    ].concat(Search.windowsInstalled ? [{ name: "Restart into Windows", action: "windows", glyph: "computer-symbolic", confirm: true, prompt: "Press again for Windows" }] : [])
+
+    function powerPrompt(power) {
+        return power.prompt || "Press again to " + power.name.toLowerCase();
+    }
 
     function pressPower(power) {
         if (power.confirm && pendingPower !== power.action) {
@@ -536,14 +540,15 @@ FocusScope {
                 }
             }
 
+            // Takes the room the buttons leave (cut short before it pushes them off the edge).
             UiText {
                 visible: !root.compact
-                text: root.pendingPower ? "Press again to " + root.powerActions.find(power => power.action === root.pendingPower).name.replace(/^./, first => first.toLowerCase()) : root.userName
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                text: root.pendingPower ? root.powerPrompt(root.powerActions.find(power => power.action === root.pendingPower)) : root.userName
                 color: root.pendingPower ? Theme.accentText : Theme.ink
                 font.weight: Theme.labelWeight
             }
-
-            Item { Layout.fillWidth: true }
 
             // Key hints: only after a fast wiggle of the mouse (see the HoverHandler below).
             Repeater {
@@ -591,15 +596,21 @@ FocusScope {
                 color: Theme.border
             }
 
-            Repeater {
-                model: root.compact ? [] : root.powerActions
+            // Close together, so Restart into Windows (a sixth) fits beside the name.
+            RowLayout {
+                visible: !root.compact
+                spacing: Theme.space1
 
-                BarButton {
-                    required property var modelData
-                    glyph: modelData.glyph
-                    label: modelData.name
-                    active: root.pendingPower === modelData.action
-                    onClicked: root.pressPower(modelData)
+                Repeater {
+                    model: root.compact ? [] : root.powerActions
+
+                    BarButton {
+                        required property var modelData
+                        glyph: modelData.glyph
+                        label: modelData.name
+                        active: root.pendingPower === modelData.action
+                        onClicked: root.pressPower(modelData)
+                    }
                 }
             }
         }
