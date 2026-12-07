@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Files, always as an app of this desktop. Some apps (the Unity editor) tell everything they
+# start to draw the old way, through X11 (GDK_BACKEND=x11). Files is one program however many
+# windows it has: opened that way first ("Show in Explorer"), every window after is drawn that
+# way too, and its menus close the moment they open. apps/register.sh puts this ahead of the
+# real one, as ~/.local/bin/nautilus.
+unset GDK_BACKEND
+exec /usr/bin/nautilus "$@"

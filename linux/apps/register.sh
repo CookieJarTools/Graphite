@@ -69,6 +69,9 @@ command -v update-desktop-database >/dev/null && update-desktop-database "$appli
 extensions="${XDG_DATA_HOME:-$HOME/.local/share}/nautilus-python/extensions"
 mkdir -p "$extensions"
 ln -sfn "$here/../files/folder-sizes.py" "$extensions/graphite-folder-sizes.py"
+# Its menus stay open whichever app started it (../files/nautilus).
+mkdir -p "$HOME/.local/bin"
+ln -sfn "$here/../files/nautilus" "$HOME/.local/bin/nautilus"
 # And the Drives place in its sidebar, with the space left on each drive.
 bash "$here/../files/drives.sh"
 if command -v gsettings >/dev/null; then
