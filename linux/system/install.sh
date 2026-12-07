@@ -44,7 +44,7 @@ fi
 if [ -f /etc/security/faillock.conf ]; then
     sed -i -e 's/^#\? *deny *=.*/deny = 10/' -e 's/^#\? *unlock_time *=.*/unlock_time = 120/' /etc/security/faillock.conf
 fi
-install -m 644 "$here/graphite-update.service" "$here/graphite-update-auto.service" "$here/graphite-update-auto.timer" "$here/graphite-dynamic-disks.service" /etc/systemd/system/
+install -m 644 "$here/graphite-update.service" "$here/graphite-update-auto.service" "$here/graphite-update-auto.timer" "$here/graphite-dynamic-disks.service" "$here/graphite-boot-order.service" /etc/systemd/system/
 install -m 644 "$here/org.graphite.admin.policy" /usr/share/polkit-1/actions/
 install -d -m 750 /etc/polkit-1/rules.d
 install -m 644 "$here/50-graphite.rules" /etc/polkit-1/rules.d/
@@ -69,6 +69,7 @@ fi
 
 systemctl daemon-reload 2>/dev/null || true
 systemctl enable graphite-update-auto.timer 2>/dev/null || true
+systemctl enable graphite-boot-order.service 2>/dev/null || true
 
 if command -v ufw >/dev/null; then
     ufw default deny incoming >/dev/null 2>&1 || true

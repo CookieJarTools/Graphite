@@ -1,0 +1,13 @@
+# Graphite first in the firmware's start-up order, at every start: Windows Setup and Windows'
+# updates put Windows first, and the computer then starts Windows unless asked
+# (graphite-admin linux-first). Restart into Windows still starts it once.
+[Unit]
+Description=Graphite first in the start-up order
+ConditionPathExists=/sys/firmware/efi
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/graphite/graphite-admin linux-first
+
+[Install]
+WantedBy=multi-user.target

@@ -36,6 +36,9 @@
 #                                        (windows/), and the next start set to it
 #   windows-restart                      the next start set to Windows, once (no password:
 #                                        50-graphite.rules)
+#   linux-first                          Graphite first in the firmware's start-up order again,
+#                                        after Windows (Setup, its updates) put itself first
+#                                        (graphite-boot-order.service, at every start)
 #   install                              Graphite's system parts again, from /opt/graphite-desk
 set -euo pipefail
 
@@ -466,6 +469,18 @@ case "$verb" in
         entry="$(efibootmgr | awk '/ Windows Setup \(USB\)/ {print substr($1, 5, 4); exit}')"
         [ -n "$entry" ] || { echo "The USB stick is ready, but the computer wouldn't take a start-up entry for it. Press F12 as it starts and choose the USB stick." >&2; exit 1; }
         efibootmgr -q -n "$entry"
+        ;;
+    linux-first)
+        # Graphite's own entry: systemd-boot, on the partition mounted at /boot.
+        command -v efibootmgr >/dev/null && [ -d /sys/firmware/efi ] || exit 0
+        boot="$(findmnt -no PARTUUID /boot 2>/dev/null | tr 'A-F' 'a-f')"
+        [ -n "$boot" ] || exit 0
+        ours="$(efibootmgr | awk -v boot="$boot" 'tolower($0) ~ "gpt," boot "," && toupper($0) ~ /\\EFI\\SYSTEMD\\SYSTEMD-BOOTX64.EFI/ {print substr($1, 5, 4); exit}')"
+        [ -n "$ours" ] || exit 0
+        order="$(efibootmgr | sed -n 's/^BootOrder: //p')"
+        [ "${order%%,*}" = "$ours" ] && exit 0
+        rest="$(tr ',' '\n' <<<"$order" | grep -vx "$ours" | paste -sd, -)"
+        efibootmgr -q -o "$ours${rest:+,$rest}"
         ;;
     windows-restart)
         # The next start, only, into Windows (Windows Boot Manager); the stick's entry from
