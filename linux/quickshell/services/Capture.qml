@@ -2,7 +2,8 @@ pragma Singleton
 // The Snipping Tool, as on Windows (modules/CaptureTool.qml draws it): Print and Super+Shift+S
 // open it over a still of the screen under the pointer, to take a screenshot of an area dragged
 // out, of a window, or of the whole screen; Super+Shift+R opens it to record one instead, and
-// stops the recording. A delay waits after choosing, so a menu can be opened first.
+// stops the recording. Pressed again while open, it starts afresh. A delay waits after
+// choosing, so a menu can be opened first.
 //
 // system/screenshot.sh does the capturing. A screenshot is cut from the still, so it is the
 // screen as it was when the tool opened (an open menu included); after a delay it's taken
@@ -45,8 +46,21 @@ Singleton {
         }
         if (recording || countdown > 0) return;
         mode = newMode;
-        if (open) return;
+        // Pressed again while open: started afresh, once the tool has left the screen. That
+        // also brings back a tool whose window never appeared (the graphics driver refusing
+        // it, short of memory), which would otherwise count as open and ignore every press.
+        if (open) {
+            open = false;
+            reopen.restart();
+            return;
+        }
         probe.running = true;
+    }
+
+    Timer {
+        id: reopen
+        interval: 200
+        onTriggered: probe.running = true
     }
 
     function cancel() {
