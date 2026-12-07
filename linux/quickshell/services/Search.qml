@@ -48,11 +48,12 @@ Singleton {
         ? [{ name: "Restart into Windows", alias: "win", glyph: "computer-symbolic", keys: [], run: () => root.power("windows") }]
         : [{ name: "Install Windows", alias: "win", glyph: "system-software-install-symbolic", keys: [], run: () => root.installWindows() }])
 
-    // Windows alongside Graphite: there once the firmware has its start-up entry.
+    // Windows alongside Graphite: there once the firmware has its start-up entry, on a partition
+    // that's still there (windows/windows-entry.sh).
     property bool windowsInstalled: false
     Process {
         running: true
-        command: ["sh", "-c", "efibootmgr 2>/dev/null | grep -q ' Windows Boot Manager'"]
+        command: ["sh", Quickshell.shellDir + "/../windows/windows-entry.sh"]
         onExited: code => root.windowsInstalled = code === 0
     }
 

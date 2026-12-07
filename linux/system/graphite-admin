@@ -470,7 +470,11 @@ case "$verb" in
     windows-restart)
         # The next start, only, into Windows (Windows Boot Manager); the stick's entry from
         # setting Windows up let go, as it's no longer needed.
-        entry="$(efibootmgr | awk '/ Windows Boot Manager/ {print substr($1, 5, 4); exit}')"
+        # Only an entry whose partition is still there (as windows/windows-entry.sh checks).
+        entry=""
+        while read -r number partition; do
+            [ -e "/dev/disk/by-partuuid/${partition,,}" ] && { entry="$number"; break; }
+        done < <(efibootmgr | sed -n 's/^Boot\([0-9A-Fa-f]\{4\}\)\*\{0,1\} Windows Boot Manager.*HD([0-9]*,GPT,\([0-9a-fA-F-]*\),.*/\1 \2/p')
         [ -n "$entry" ] || { echo "Windows isn't installed on this computer." >&2; exit 2; }
         efibootmgr | awk '/ Windows Setup \(USB\)/ {print substr($1, 5, 4)}' | while read -r old; do
             efibootmgr -q -b "$old" -B || true

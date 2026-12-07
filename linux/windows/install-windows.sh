@@ -16,7 +16,7 @@ say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 ask() { local answer; read -r -p "$1 [Y/n] " answer; [[ ! "$answer" =~ ^[Nn] ]]; }
 stop() { printf '\n%s\n' "$*"; read -r -p "Press Enter to close." _; exit 1; }
 
-if efibootmgr 2>/dev/null | grep -q ' Windows Boot Manager'; then
+if "$here/windows-entry.sh" >/dev/null; then
     say "Windows is already installed on this computer."
     if ask "Restart into Windows now?"; then
         pkexec "$admin" windows-restart && systemctl reboot
