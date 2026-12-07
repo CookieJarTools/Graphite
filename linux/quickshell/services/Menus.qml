@@ -61,8 +61,10 @@ Singleton {
             });
         }
         // Apps that draw their own title bar don't need the desktop's (Graphite's Hyprland plugin).
+        // Not the shell's own windows: they share one app id, so hiding one's bar hid them all.
         const appId = windows.length > 0 ? (Taskbar.windowFor(windows[0].hwnd) || {}).icon : "";
-        if (appId && ShellState.deskPlugin) {
+        const shellWindow = appId === "org.quickshell" || Object.values(Apps.shellApps).includes(appId);
+        if (appId && !shellWindow && ShellState.deskPlugin) {
             const off = Taskbar.titleBarOff.includes(appId);
             rows.push({ text: off ? "Show title bar" : "Hide title bar", action: () => Taskbar.setTitleBar(appId, off) });
         }

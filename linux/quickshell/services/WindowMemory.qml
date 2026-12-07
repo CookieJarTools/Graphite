@@ -200,7 +200,7 @@ Singleton {
     }
 
     function keyOf(client) {
-        return Apps.keyFor(client.class || client.initialClass);
+        return Apps.windowKey(client.class || client.initialClass, client.title);
     }
 
     function eligible(client) {

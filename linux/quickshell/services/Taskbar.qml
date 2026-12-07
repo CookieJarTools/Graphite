@@ -47,13 +47,13 @@ Singleton {
             if (!toplevel.wayland || !ipc.at) continue;
             const workspace = ipc.workspace ? ipc.workspace.name : "";
             if (workspace.startsWith("special:") && workspace !== root.minimizedWorkspace) continue;
-            const key = Apps.keyFor(toplevel.wayland.appId || ipc.class);
+            const key = Apps.windowKey(toplevel.wayland.appId || ipc.class, toplevel.title || ipc.title);
             list.push({
                 hwnd: root.addressOf(toplevel),
                 key: key,
                 name: Apps.nameFor(key),
                 title: toplevel.title || ipc.title || "",
-                icon: toplevel.wayland.appId || ipc.class,
+                icon: Apps.shellApps[toplevel.title] && toplevel.wayland.appId === "org.quickshell" ? key : toplevel.wayland.appId || ipc.class,
                 zoomed: ipc.fullscreen === 1 || ipc.fullscreen === 2,
                 bounds: { x: ipc.at[0], y: ipc.at[1], width: ipc.size[0], height: ipc.size[1] },
                 minimized: workspace === root.minimizedWorkspace,

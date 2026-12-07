@@ -277,7 +277,8 @@ if hl.plugin.hyprbars then
     local hidden = io.open((os.getenv("HOME") or "") .. "/.config/graphite/no-titlebar")
     if hidden then
         for app in hidden:lines() do
-            if app ~= "" then
+            -- The shell's windows share one app id; which of them go without a bar is decided above.
+            if app ~= "" and app ~= "org.quickshell" then
                 local exact = "^" .. app:gsub("[%^%$%(%)%%%.%[%]%*%+%-%?{}|\\]", "\\%0") .. "$"
                 hl.window_rule({ match = { class = exact }, ["hyprbars:no_bar"] = true })
             end

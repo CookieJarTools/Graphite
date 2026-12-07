@@ -29,12 +29,36 @@ audio="audio/mpeg audio/mp3 audio/x-mp3 audio/flac audio/x-flac audio/ogg audio/
 audio/opus audio/x-opus+ogg audio/wav audio/x-wav audio/vnd.wave audio/mp4 audio/x-m4a audio/aac audio/x-aac \
 audio/x-aiff audio/aiff audio/x-ms-wma audio/x-ape audio/x-wavpack audio/x-matroska audio/webm audio/x-musepack"
 
+# The shell's own windows that are apps of their own (Music, Task Manager, Control Panel): an
+# entry and an icon each, so the taskbar and Alt+Tab show them apart (Apps.windowKey). The icons
+# go in the icon theme's fallback (hicolor), which every theme looks in.
+icons="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps"
+mkdir -p "$icons"
+for icon in "$here"/icons/*.svg; do
+    ln -sfn "$icon" "$icons/$(basename "$icon")"
+done
+
+shell_app() {
+    local id="$1" name="$2" comment="$3" target="$4"
+    cat > "$applications/$id.desktop" <<SHELLAPP
+[Desktop Entry]
+Type=Application
+Name=$name
+Comment=$comment
+Icon=$id
+Exec=qs -c graphite ipc call $target open
+NoDisplay=true
+SHELLAPP
+}
+shell_app graphite-taskmanager "Task Manager" "What is running, and what each is using" taskmanager
+shell_app graphite-controlpanel "Control Panel" "Settings for the desktop" settings
+
 cat > "$applications/graphite-music.desktop" <<ENTRY
 [Desktop Entry]
 Type=Application
 Name=Music
 Comment=Play music, favourites and playlists
-Icon=audio-x-generic
+Icon=graphite-music
 Exec=bash "$here/../music/open.sh" %f
 Categories=AudioVideo;Audio;Player;
 MimeType=$(tr ' ' ';' <<<"$audio" | tr -s ';');

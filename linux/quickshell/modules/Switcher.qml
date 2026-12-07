@@ -185,7 +185,7 @@ PanelWindow {
                                 IconImage {
                                     Layout.alignment: Qt.AlignHCenter
                                     implicitSize: 32
-                                    source: Apps.iconFor(Apps.keyFor(card.modelData.appId), card.modelData.appId)
+                                    source: Apps.iconFor(Apps.windowKey(card.modelData.appId, card.modelData.title), card.modelData.appId)
                                 }
 
                                 UiText {
@@ -203,7 +203,7 @@ PanelWindow {
 
                             IconImage {
                                 implicitSize: 16
-                                source: Apps.iconFor(Apps.keyFor(card.modelData.appId), card.modelData.appId)
+                                source: Apps.iconFor(Apps.windowKey(card.modelData.appId, card.modelData.title), card.modelData.appId)
                             }
 
                             UiText {
@@ -213,7 +213,7 @@ PanelWindow {
                             }
 
                             UiText {
-                                text: Search.aliasOf(Apps.keyFor(card.modelData.appId))
+                                text: Search.aliasOf(Apps.windowKey(card.modelData.appId, card.modelData.title))
                                 color: Theme.inkMuted
                                 font.family: Theme.fontMono
                                 font.pixelSize: Theme.identifierSize
