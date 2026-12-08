@@ -26,3 +26,4 @@ linux/vm/*
 linux/vm/cmd*.sh
 # the built USB image (linux/installer/build-iso.sh)
 linux/installer/out/
+__pycache__/
