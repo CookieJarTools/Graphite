@@ -46,7 +46,7 @@ Paths are under `linux/`; `modules/` and `services/` are under `quickshell/`.
 | --- | --- |
 | Sign-in screen (greetd runs it on a small Hyprland of its own): a clock curtain, then a 4-digit PIN that signs in on the fourth digit, or the password. A sweep while it checks, a shake and the tries left when wrong, a 30-second wait and the hint after three, a Caps Lock warning, and a welcome | `quickshell/greeter.qml`, `modules/LoginView.qml`, `hypr/greeter.lua`, `greetd/setup.sh`, `system/pin-check` |
 | Lock screen (Super+L, Lock, and before sleep): the same look, the password checked by PAM | `modules/LockScreen.qml` |
-| Apps stay signed in: a keyring for their saved sign-ins, as Windows' Credential Manager, opened at sign-in without a password of its own (PIN or password). Chromium and Electron apps (Claude, VS Code, Chromium, Chrome) are told to use it, as they only do by themselves on desktops they know | `system/session.sh` (gnome-keyring) |
+| Apps stay signed in: a keyring for their saved sign-ins, as Windows' Credential Manager, opened at sign-in without a password of its own (PIN or password). Chromium and Electron apps (Claude, VS Code, Chromium, Chrome) are told to use it, as they only do by themselves on desktops they know | `system/session.sh` (gnome-keyring), `system/keyring-open.py` (opens it with a key kept beside it, as a keyring kept as plain text breaks on a sign-in over several lines) |
 
 ### The Control Panel
 
