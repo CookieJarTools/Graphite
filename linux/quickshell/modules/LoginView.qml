@@ -242,6 +242,21 @@ FocusScope {
         strength: Theme.dark ? 0.3 : 0.16
     }
 
+    // The lock screen's own wallpaper (Wallpaper.lock), over the glow, dimmed a little so the
+    // clock and the form stay easy to read. The login screen has none.
+    property var wallpaper: null
+    WallpaperView {
+        anchors.fill: parent
+        visible: !!root.wallpaper
+        spec: root.wallpaper || ({ kind: "glow" })
+        playing: root.visible
+    }
+    Rectangle {
+        anchors.fill: parent
+        visible: !!root.wallpaper && root.wallpaper.kind !== "glow"
+        color: Qt.rgba(0, 0, 0, Theme.dark ? 0.35 : 0.2)
+    }
+
     MouseArea {
         anchors.fill: parent
         onClicked: {

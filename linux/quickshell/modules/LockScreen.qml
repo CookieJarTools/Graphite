@@ -118,6 +118,7 @@ Scope {
                 user: root.user
                 busy: root.busy
                 showPower: false
+                wallpaper: Wallpaper.lock
                 onSubmit: password => root.check(password)
                 Component.onCompleted: reset()
 

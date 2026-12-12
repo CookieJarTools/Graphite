@@ -1,4 +1,5 @@
-// Control Panel: Personalisation. Colours and the accent, motion, blur, the wallpaper, text,
+// Control Panel: Personalisation. Colours and the accent, motion, blur, the wallpapers (desktop
+// and lock screen, pictures, videos and Wallpaper Engine's), text,
 // Home, the taskbar and how windows behave (what the old Settings window held).
 import QtQuick
 import QtQuick.Layouts
@@ -9,6 +10,22 @@ ColumnLayout {
     id: page
 
     readonly property var values: ShellSettings.values || ({ taskbar: {} })
+
+    // Wallpapers: where the next one goes, and whether two choices are the same one.
+    property string wallpaperFor: "both"
+    Component.onCompleted: Wallpaper.refresh()
+    function sameChoice(a, b) {
+        if (!a || !b || a.kind === "glow" || b.kind === "glow") return false;
+        return a.kind === "engine" ? b.kind === "engine" && a.id === b.id : a.path === b.path;
+    }
+    readonly property string wallpaperHint: {
+        const scenes = Wallpaper.engineItems.some(item => item.type !== "video");
+        if (Wallpaper.engineItems.length === 0)
+            return "From Pictures, Pictures/Wallpapers and Videos/Wallpapers. Wallpaper Engine's Workshop wallpapers show here too once it's installed in Steam.";
+        if (scenes && !Wallpaper.engineInstalled)
+            return "Wallpaper Engine's video wallpapers play as they are; its scenes need linux-wallpaperengine installed to move (they show still until then).";
+        return "From Pictures, Videos/Wallpapers and Wallpaper Engine's Workshop. Live ones pause while a window is maximised.";
+    }
 
     spacing: 0
 
@@ -139,9 +156,65 @@ ColumnLayout {
             }
         }
 
+    }
+
+    CpSection {
+        title: "Wallpaper"
+
+        CpRow {
+            label: "Use for"
+            hint: "Pick where the next wallpaper goes"
+            CpSegments {
+                value: page.wallpaperFor
+                options: [{ value: "both", label: "Both" }, { value: "desktop", label: "Desktop" }, { value: "lock", label: "Lock screen" }]
+                onPicked: value => page.wallpaperFor = value
+            }
+        }
+
+        CpRow {
+            label: "Pictures and live wallpapers"
+            hint: page.wallpaperHint
+
+            RowLayout {
+                spacing: Theme.space2
+
+                PillButton {
+                    text: "Graphite glow"
+                    onClicked: Wallpaper.choose({ kind: "glow" }, page.wallpaperFor)
+                }
+
+                PillButton {
+                    text: "Choose a file…"
+                    onClicked: Wallpaper.pickFile(page.wallpaperFor)
+                }
+            }
+
+            below: [
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: Theme.space2
+
+                    Repeater {
+                        model: Wallpaper.files.map(file => ({ title: file.name, kind: file.kind, thumb: file.kind === "image" ? file.path : "", choice: { kind: file.kind, path: file.path } }))
+                            .concat(Wallpaper.engineItems.map(item => ({ title: item.title, kind: item.type === "video" ? "video" : "engine", thumb: item.preview ? item.dir + "/" + item.preview : "", choice: { kind: "engine", id: item.id } })))
+
+                        WallpaperTile {
+                            required property var modelData
+                            title: modelData.title
+                            kind: modelData.kind
+                            thumb: modelData.thumb
+                            chosenDesktop: page.sameChoice(Wallpaper.desktopChoice, modelData.choice)
+                            chosenLock: page.sameChoice(Wallpaper.lockSame ? Wallpaper.desktopChoice : Wallpaper.lockChoice, modelData.choice)
+                            onClicked: Wallpaper.choose(modelData.choice, page.wallpaperFor)
+                        }
+                    }
+                }
+            ]
+        }
+
         CpRow {
             label: "Live wallpaper"
-            hint: "The glow drifts slowly while no window is open"
+            hint: "Graphite's glow drifts slowly while no window is open"
             enabled: Look.windowAnimations
             ToggleSwitch {
                 on: Look.liveWallpaper

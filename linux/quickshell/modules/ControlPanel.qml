@@ -35,7 +35,7 @@ FloatingWindow {
         { id: "display", name: "Display", glyph: "video-display-symbolic", words: "screen monitor resolution refresh rate hz scale size rotation hdr night light brightness", source: "CpDisplay.qml" },
         { id: "sound", name: "Sound", glyph: "audio-volume-high-symbolic", words: "volume speakers headphones microphone output input apps mute", source: "CpSound.qml" },
         { id: "power", name: "Power & battery", glyph: "battery-good-symbolic", words: "battery power mode performance sleep lock screen off idle", source: "CpPower.qml" },
-        { id: "personalise", name: "Personalisation", glyph: "preferences-desktop-appearance-symbolic", words: "dark light theme colours text font taskbar auto-hide home windows tiling zones snap", source: "CpPersonalise.qml" },
+        { id: "personalise", name: "Personalisation", glyph: "preferences-desktop-appearance-symbolic", words: "dark light theme colours text font taskbar position left right top alignment size clock auto-hide home windows tiling zones snap wallpaper background picture video live wallpaper engine lock screen", source: "CpPersonalise.qml" },
         { id: "apps", name: "Apps", glyph: "view-app-grid-symbolic", words: "apps install uninstall store flathub default browser startup games steam", source: "CpApps.qml" },
         { id: "apps-installed", parent: "apps", kind: "installed", name: "Installed apps", glyph: "view-app-grid-symbolic", words: "installed apps open uninstall remove arch flathub", source: "CpAppsList.qml" },
         { id: "apps-get", parent: "apps", kind: "get", name: "Get apps", glyph: "system-software-install-symbolic", words: "get apps install store flathub download", source: "CpAppsList.qml" },

@@ -239,6 +239,19 @@ Scope {
         function setQuiet(on: bool): void { Notifs.setQuiet(on); }
     }
 
+    // Wallpapers: qs -c graphite ipc call wallpaper set /path/to/file both (desktop, lock or
+    // both); glow puts Graphite's own back.
+    IpcHandler {
+        target: "wallpaper"
+
+        function set(path: string, where: string): void {
+            const kind = Wallpaper.typeOf(path);
+            if (kind) Wallpaper.choose({ kind: kind, path: path }, where || "both");
+        }
+        function glow(where: string): void { Wallpaper.choose({ kind: "glow" }, where || "both"); }
+        function rescan(): void { Wallpaper.refresh(); }
+    }
+
     IpcHandler {
         target: "panel"
 

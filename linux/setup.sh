@@ -32,6 +32,9 @@ packages=(
     distrobox podman flatpak fuse2 gnome-software xdg-utils desktop-file-utils
     # System sounds (quickshell/services/Sounds.qml), Windows dynamic disks and partitions (Drives)
     ocean-sound-theme libldm gptfdisk ntfsprogs nautilus-python python-pillow arch-audit
+    # Wallpapers: the file picker, and live (video) wallpapers (quickshell/services/Wallpaper.qml).
+    # Wallpaper Engine scenes also need linux-wallpaperengine-git from the AUR.
+    zenity qt6-multimedia qt6-multimedia-ffmpeg
     # Building the title bars for the Hyprland installed (hypr/titlebars/build.sh)
     gcc make pkgconf
 )
