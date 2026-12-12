@@ -96,8 +96,9 @@ ln -sfn "$here/../files/folder-sizes.py" "$extensions/graphite-folder-sizes.py"
 # "Convert to" in its right-click menu: songs, videos and pictures to another format
 # (../files/convert.py, which runs ../files/convert-files.py with ffmpeg).
 ln -sfn "$here/../files/convert.py" "$extensions/graphite-convert.py"
-# A New Tab button in its toolbar (../files/new-tab.py).
-ln -sfn "$here/../files/new-tab.py" "$extensions/graphite-new-tab.py"
+# The New Tab button (../files/new-tab.py) is turned off: its link is taken away should an
+# older setup have made it. Link it as the others to turn it back on.
+rm -f "$extensions/graphite-new-tab.py"
 # "Add to favourites" in its right-click menu, for the launcher's Favourites (../files/favourites.py).
 ln -sfn "$here/../files/favourites.py" "$extensions/graphite-favourites.py"
 # Its menus stay open whichever app started it (../files/nautilus).
