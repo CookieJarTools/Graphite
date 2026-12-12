@@ -21,7 +21,7 @@ jobs:
       - name: Install git
         run: pacman -Syu --noconfirm git github-cli
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0 # the whole history and its tags, as the installed copy pulls updates from it
 
