@@ -5,6 +5,7 @@
 // from 98%. Escape or a click outside closes them.
 import QtQuick
 import QtQuick.Effects
+import QtQuick.Shapes
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
@@ -116,13 +117,13 @@ PanelWindow {
     // then what it holds fades in. Closing, it runs back down into the button. `flow` 0 is in
     // the bar, 1 the launcher.
     property real flow: 0
-    readonly property real lift: 0.3
+    readonly property real lift: 0.32
     NumberAnimation {
         id: flowOut
         target: root
         property: "flow"
         to: 1
-        duration: Theme.reducedMotion ? 1 : Theme.ms(620)
+        duration: Theme.reducedMotion ? 1 : Theme.ms(760)
         easing.type: Easing.Linear
     }
     NumberAnimation {
@@ -130,7 +131,7 @@ PanelWindow {
         target: root
         property: "flow"
         to: 0
-        duration: Theme.reducedMotion ? 1 : Theme.ms(380)
+        duration: Theme.reducedMotion ? 1 : Theme.ms(460)
         easing.type: Easing.InQuad
     }
     onPouredChanged: {
@@ -157,6 +158,7 @@ PanelWindow {
         return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
     }
 
+    // Where along the taskbar it comes from: the bar's middle (Bar.qml tells it).
     readonly property real along: {
         const at = ShellState.launcherAlong[screen ? screen.name : ""];
         return at !== undefined ? at : (Theme.barVertical ? height : width) / 2;
@@ -164,13 +166,6 @@ PanelWindow {
     readonly property bool barVertical: Theme.barVertical
     // The bar's face, in this window (it stops at the bar).
     readonly property real face: Theme.barEdge === "bottom" ? height : Theme.barEdge === "right" ? width : 0
-    readonly property real outward: Theme.barEdge === "bottom" || Theme.barEdge === "right" ? -1 : 1
-    // The drop over the button, just touching the bar.
-    readonly property real dropAlong: 54
-    readonly property real dropDepth: 110
-    readonly property var dropRect: barVertical
-        ? { x: outward < 0 ? face - dropDepth : face, y: along - dropAlong / 2, width: dropDepth, height: dropAlong }
-        : { x: along - dropAlong / 2, y: outward < 0 ? face - dropDepth : face, width: dropAlong, height: dropDepth }
     // Where it settles: the middle of the screen.
     readonly property var homeRect: {
         const w = Math.min(Theme.launcherWidth, width - Theme.space4 * 2);
@@ -179,50 +174,132 @@ PanelWindow {
         return { x: (width - w) / 2, y: top, width: w, height: h };
     }
 
-    function shapeAt(t) {
-        if (t < lift) {
-            // Welling up out of the button.
-            const u = easeOut(t / lift);
-            const depth = dropDepth * u;
-            const wide = dropAlong * mix(0.6, 1, u);
-            return barVertical
-                ? { x: outward < 0 ? face - depth : face, y: along - wide / 2, width: depth, height: wide }
-                : { x: along - wide / 2, y: outward < 0 ? face - depth : face, width: wide, height: depth };
+    // A rectangle `off` px out from the bar's face, `thick` deep, centred on `centre` along the
+    // bar and `long` along it.
+    function fromFace(centre, off, long, thick) {
+        switch (Theme.barEdge) {
+        case "top": return { x: centre - long / 2, y: face + off, width: long, height: thick };
+        case "left": return { x: face + off, y: centre - long / 2, width: thick, height: long };
+        case "right": return { x: face - off - thick, y: centre - long / 2, width: thick, height: long };
+        default: return { x: centre - long / 2, y: face - off - thick, width: long, height: thick };
         }
-        // Lifted off: flowing up into place, the far side leading and the sides following, then
-        // settling.
-        const u = (t - lift) / (1 - lift);
-        const lead = easeOutBack(clamp(u * 1.15));
-        const follow = easeOutBack(clamp((u - 0.12) / 0.88));
-        const a = root.dropRect, b = root.homeRect;
-        const near = barVertical ? (outward < 0 ? a.x + a.width : a.x) : (outward < 0 ? a.y + a.height : a.y);
-        const far = barVertical ? (outward < 0 ? a.x : a.x + a.width) : (outward < 0 ? a.y : a.y + a.height);
-        const nearTo = barVertical ? (outward < 0 ? b.x + b.width : b.x) : (outward < 0 ? b.y + b.height : b.y);
-        const farTo = barVertical ? (outward < 0 ? b.x : b.x + b.width) : (outward < 0 ? b.y : b.y + b.height);
-        const farNow = mix(far, farTo, lead);
-        const nearNow = mix(near, nearTo, follow);
-        const startNow = barVertical ? mix(a.y, b.y, follow) : mix(a.x, b.x, follow);
-        const endNow = barVertical ? mix(a.y + a.height, b.y + b.height, follow) : mix(a.x + a.width, b.x + b.width, follow);
-        const lo = Math.min(farNow, nearNow), hi = Math.max(farNow, nearNow);
-        return barVertical
-            ? { x: lo, width: hi - lo, y: startNow, height: endNow - startNow }
-            : { x: startNow, width: endNow - startNow, y: lo, height: hi - lo };
     }
 
-    Liquid {
-        id: pool
-        readonly property var place: root.shapeAt(root.flow)
+    // The drop that wells out of the bar: `size` across, its near side `off` px out.
+    readonly property real dropSize: 74
+    function dropAt(off, size) {
+        return fromFace(along, off, size, size);
+    }
+
+    // The launcher's liquid, necked to the bar (below) until it pinches free like a drip:
+    // welling out of the bar as a drop (to `lift`), then rising to the middle, its far side
+    // leading, and spreading into the launcher's shape with a little overshoot.
+    function mainAt(t) {
+        if (t < lift) {
+            const u = easeOut(t / lift);
+            return dropAt(mix(-dropSize, dropSize * 0.35, u), dropSize);
+        }
+        const u = (t - lift) / (1 - lift);
+        const lead = easeOutBack(clamp(u * 1.15));
+        const follow = easeOutBack(clamp((u - 0.14) / 0.86));
+        const a = dropAt(dropSize * 0.35, dropSize), b = homeRect;
+        // Along the way out, the far side leads; across it, both sides follow.
+        const out = barVertical ? "x" : "y";
+        const side = barVertical ? "y" : "x";
+        const size = barVertical ? "width" : "height";
+        const span = barVertical ? "height" : "width";
+        const toward = Theme.barEdge === "bottom" || Theme.barEdge === "right";
+        const aNear = toward ? a[out] + a[size] : a[out], aFar = toward ? a[out] : a[out] + a[size];
+        const bNear = toward ? b[out] + b[size] : b[out], bFar = toward ? b[out] : b[out] + b[size];
+        const far = mix(aFar, bFar, lead), near = mix(aNear, bNear, follow);
+        const start = mix(a[side], b[side], follow), end = mix(a[side] + a[span], b[side] + b[span], follow);
+        const rect = {};
+        rect[out] = Math.min(far, near);
+        rect[size] = Math.abs(near - far);
+        rect[side] = start;
+        rect[span] = end - start;
+        return rect;
+    }
+
+    // A point `out` px out from the bar's face, `at` along it.
+    function point(at, out) {
+        switch (Theme.barEdge) {
+        case "top": return Qt.point(at, face + out);
+        case "left": return Qt.point(face + out, at);
+        case "right": return Qt.point(face - out, at);
+        default: return Qt.point(at, face - out);
+        }
+    }
+
+    // The neck of liquid joining the drop to the bar: flared where it leaves the bar, waisted,
+    // and joined to the drop's near side. As the drop pulls away the waist thins, and past
+    // `snapGap` it snaps and is gone; coming back it reaches out again as the drop nears.
+    readonly property real snapGap: 150
+    readonly property var neck: {
+        const r = mainAt(flow);
+        const out = barVertical ? "x" : "y";
+        const size = barVertical ? "width" : "height";
+        const side = barVertical ? "y" : "x";
+        const span = barVertical ? "height" : "width";
+        const toward = Theme.barEdge === "bottom" || Theme.barEdge === "right";
+        // How far its near side is from the bar, and where its middle is along the bar.
+        const gap = toward ? face - (r[out] + r[size]) : r[out] - face;
+        const centre = r[side] + r[span] / 2;
+        const half = Math.min(r[span] / 2, dropSize / 2);
+        if (flow <= 0.002 || gap > snapGap || r[span] < 4) return null;
+        const s = clamp(gap / snapGap);
+        const waist = half * 0.62 * Math.pow(1 - s, 1.4);
+        if (waist < 1.2) return null;
+        const g = Math.max(gap, 0);
+        const top = Math.max(waist, half * 0.9 * (1 - s * 0.55));
+        const base = waist + 16 * (1 - s * 0.5) + g * 0.22;
+        // Into the drop a little, so the join doesn't show.
+        const into = gap + Math.min(10, r[size] / 3);
+        return {
+            start: point(centre - base, -2),
+            c1: point(centre - waist, g * 0.18),
+            c2: point(centre - waist, g * 0.82),
+            leftTop: point(centre - top, into),
+            rightTop: point(centre + top, into),
+            c3: point(centre + waist, g * 0.82),
+            c4: point(centre + waist, g * 0.18),
+            end: point(centre + base, -2)
+        };
+    }
+
+    Shape {
+        id: neckShape
+        anchors.fill: parent
+        visible: root.neck !== null
+        preferredRendererType: Shape.CurveRenderer
+        readonly property var n: root.neck || { start: Qt.point(0, 0), c1: Qt.point(0, 0), c2: Qt.point(0, 0), leftTop: Qt.point(0, 0), rightTop: Qt.point(0, 0), c3: Qt.point(0, 0), c4: Qt.point(0, 0), end: Qt.point(0, 0) }
+
+        ShapePath {
+            strokeWidth: -1
+            fillColor: Theme.liquid
+            startX: neckShape.n.start.x
+            startY: neckShape.n.start.y
+            PathCubic {
+                control1X: neckShape.n.c1.x; control1Y: neckShape.n.c1.y
+                control2X: neckShape.n.c2.x; control2Y: neckShape.n.c2.y
+                x: neckShape.n.leftTop.x; y: neckShape.n.leftTop.y
+            }
+            PathLine { x: neckShape.n.rightTop.x; y: neckShape.n.rightTop.y }
+            PathCubic {
+                control1X: neckShape.n.c3.x; control1Y: neckShape.n.c3.y
+                control2X: neckShape.n.c4.x; control2Y: neckShape.n.c4.y
+                x: neckShape.n.end.x; y: neckShape.n.end.y
+            }
+        }
+    }
+
+    // The drop, and then the launcher's body.
+    Rectangle {
+        readonly property var r: root.mainAt(root.flow)
         visible: root.flow > 0.002
-        // Part of the bar while it wells out of it; a drop of its own once it lifts off.
-        edge: root.flow < root.lift ? Theme.barEdge : ""
-        pour: 1
-        spread: 1
-        fillet: 14
+        color: Theme.liquid
+        x: r.x; y: r.y; width: Math.max(0, r.width); height: Math.max(0, r.height)
         radius: Math.min(Theme.radiusLg * 1.6, width / 2, height / 2)
-        x: place.x
-        y: place.y
-        width: Math.max(0, place.width)
-        height: Math.max(0, place.height)
     }
 
     // What it holds, in place in the middle, faded in once the liquid has got there.

@@ -312,9 +312,9 @@ Scope {
                     active: ShellState.launcherOpen
                     onClicked: ShellState.toggleLauncher()
 
-                    // Where it is along the bar, for the launcher to pour out of it.
+                    // Where the bar's middle is, for the launcher to pour out of it.
                     function tell() {
-                        const centre = launcherButton.mapToItem(null, width / 2, height / 2);
+                        const centre = pill.mapToItem(null, pill.width / 2, pill.height / 2);
                         const along = Object.assign({}, ShellState.launcherAlong);
                         along[scope.screenName] = pill.vertical ? centre.y : centre.x;
                         ShellState.launcherAlong = along;
