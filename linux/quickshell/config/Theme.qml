@@ -114,8 +114,8 @@ Singleton {
     readonly property color sheen: dark ? "#0affffff" : "#99ffffff"
 
     // The liquid: the one dark, thick body the taskbar, its panels, menus and notifications are
-    // made of (Liquid.qml). Nearly solid, so where two pieces meet they read as one.
-    readonly property color liquid: dark ? glass(Qt.color("#161618"), 0.94) : glass(Qt.color("#f3f3f5"), 0.95)
+    // made of (Liquid.qml). Solid, so where two pieces meet they read as one, with no seam.
+    readonly property color liquid: dark ? "#161618" : "#f3f3f5"
     readonly property color liquidSheen: dark ? "#0dffffff" : "#b3ffffff"
     readonly property real liquidFillet: 16
 
@@ -196,11 +196,20 @@ Singleton {
     readonly property real radiusBar: 18     // taskbar
     readonly property real radiusFull: 999
 
-    readonly property real barButton: 44
+    // The taskbar, as chosen on the Control Panel's Personalisation page (shell.qml binds
+    // these): the screen edge it sits on, where along it it sits, its size, and whether it
+    // floats a little off the edge or is attached to it.
+    property string barEdge: "bottom"          // "bottom", "top", "left" or "right"
+    property string barAlign: "center"         // "start", "center" or "end"
+    property real barScale: 1                  // 0.82 small, 1, 1.18 large
+    property bool barFloating: true
+    readonly property bool barVertical: barEdge === "left" || barEdge === "right"
+
+    readonly property real barButton: Math.round(44 * barScale)
     readonly property real barPadding: 6
-    readonly property real barInset: 14       // the taskbar's gap above the screen's edge
-    readonly property real taskbarHeight: barButton + barPadding * 2
-    readonly property real barTop: taskbarHeight + barInset   // the taskbar's top, from the screen's bottom
+    readonly property real barInset: barFloating ? 14 : 0    // the taskbar's gap from the screen's edge
+    readonly property real taskbarHeight: barButton + barPadding * 2   // its thickness, whichever edge
+    readonly property real barTop: taskbarHeight + barInset   // how far it reaches in from its edge
     readonly property real iconButton: 28
     readonly property real toastWidth: 340
     readonly property real launcherWidth: 560

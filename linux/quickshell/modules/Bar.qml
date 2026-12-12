@@ -51,6 +51,9 @@ Scope {
         || (ShellState.menu && ShellState.menu.screen === screenName) || (ShellState.tagPanel && ShellState.tagPanel.screen === screenName)))
         || (Menus.trayAt !== null && Menus.trayAt.screen === screenName) || previewRef !== "" || dragRef !== ""
         || genie.busy
+        // Up until what poured out of it has been drawn back in.
+        || quickPanel.visible || calendarPanel.visible || trayPanel.visible || popoverPanel.visible || tagPanel.visible
+        || (ShellState.barMenuShown === screenName)
     // Held down while the desktop is revealed at sign-in (Reveal.qml), so it rises in after.
     readonly property bool shown: !ShellState.introducing && (!autoHide || revealed || inUse)
 
@@ -149,13 +152,16 @@ Scope {
         id: bar
 
         screen: scope.modelData
+        // Along its edge of the screen (Theme.barEdge), the whole length of it.
         anchors {
-            bottom: true
-            left: true
-            right: true
+            bottom: Theme.barEdge !== "top"
+            top: Theme.barEdge !== "bottom"
+            left: Theme.barEdge !== "right"
+            right: Theme.barEdge !== "left"
         }
-        // Room above the pill for its shadow; only the pill takes the pointer (mask, below).
+        // Room beside the pill for its shadow; only the pill takes the pointer (mask, below).
         implicitHeight: Theme.barTop + shadowRoom
+        implicitWidth: Theme.barTop + shadowRoom
         readonly property real shadowRoom: 32
         exclusiveZone: scope.autoHide ? 0 : Theme.barTop
         color: "transparent"
@@ -164,35 +170,73 @@ Scope {
         // Only the bar itself takes the pointer; the strip around it shows the backdrop.
         mask: Region { item: pill }
 
+        // Its shadow falls towards its edge, and goes while something pours out of it (over
+        // the join it drew a line).
         RectangularShadow {
             anchors.fill: pill
-            opacity: pill.opacity
-            offset.y: 16
+            readonly property bool pouring: quickPanel.visible || calendarPanel.visible || trayPanel.visible || popoverPanel.visible
+                || tagPanel.visible || ShellState.barMenuShown === scope.screenName || genie.busy
+            opacity: pill.opacity * (pouring ? 0 : 1)
+            Behavior on opacity { NumberAnimation { duration: Theme.durationFast } }
+            offset.x: Theme.barEdge === "left" ? -16 : Theme.barEdge === "right" ? 16 : 0
+            offset.y: Theme.barEdge === "top" ? -16 : Theme.barEdge === "bottom" ? 16 : 0
             blur: 40
             spread: -8
-            radius: pill.radius
+            radius: Theme.radiusBar
             color: Qt.rgba(0, 0, 0, Theme.dark ? 0.5 : 0.18)
         }
 
-        // Hiding: down 84 px and faded out; back the same way. The pill itself moves (not
-        // something around it), so the input region (mask) follows it.
+        // Hiding: 84 px off its edge and faded out; back the same way. The pill itself moves
+        // (not something around it), so the input region (mask) follows it.
         Rectangle {
             id: pill
 
-            anchors.horizontalCenter: parent.horizontalCenter
-            // The liquid everything else pours out of (Liquid.qml): it comes back up with a
+            readonly property bool vertical: Theme.barVertical
+            readonly property string edge: Theme.barEdge
+            // Its length along the edge, and where along it it sits (Theme.barAlign).
+            readonly property real length: Math.min((vertical ? row.implicitHeight : row.implicitWidth) + Theme.barPadding * 2,
+                (vertical ? parent.height : parent.width) - Theme.space4 * 2)
+            readonly property real room: vertical ? parent.height : parent.width
+            readonly property real endGap: Theme.barFloating ? Theme.space4 : 0
+            readonly property real start: Theme.barAlign === "start" ? endGap
+                : Theme.barAlign === "end" ? room - length - endGap
+                : (room - length) / 2
+            // Across: the inset from its edge, and off the edge while hidden.
+            readonly property real away: scope.shown ? 0 : Theme.move(84)
+            readonly property real across: edge === "bottom" || edge === "right"
+                ? (vertical ? parent.width : parent.height) - Theme.taskbarHeight - Theme.barInset + away
+                : Theme.barInset - away
+
+            // The liquid everything else pours out of (Liquid.qml): it comes back with a
             // little bounce under its own weight, and stretches and settles as apps come and go.
-            y: parent.height - height - Theme.barInset + (scope.shown ? 0 : Theme.move(84))
-            Behavior on y { NumberAnimation { duration: scope.shown ? Theme.durationLiquidIn : Theme.durationBarMove; easing.type: scope.shown ? Easing.OutBack : Easing.InBack; easing.overshoot: 1.2 } }
+            x: vertical ? across : start
+            y: vertical ? start : across
+            Behavior on x {
+                enabled: pill.vertical && !Theme.reducedMotion
+                NumberAnimation { duration: scope.shown ? Theme.durationLiquidIn : Theme.durationBarMove; easing.type: scope.shown ? Easing.OutBack : Easing.InBack; easing.overshoot: 1.2 }
+            }
+            Behavior on y {
+                enabled: !pill.vertical && !Theme.reducedMotion
+                NumberAnimation { duration: scope.shown ? Theme.durationLiquidIn : Theme.durationBarMove; easing.type: scope.shown ? Easing.OutBack : Easing.InBack; easing.overshoot: 1.2 }
+            }
             opacity: scope.shown ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: Theme.durationBarFade; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-            width: Math.min(row.implicitWidth + Theme.barPadding * 2, parent.width - Theme.space4 * 2)
+            width: vertical ? Theme.taskbarHeight : length
+            height: vertical ? length : Theme.taskbarHeight
             Behavior on width {
-                enabled: !Theme.reducedMotion
+                enabled: !pill.vertical && !Theme.reducedMotion
                 NumberAnimation { duration: Theme.durationLiquidIn; easing.type: Easing.OutBack; easing.overshoot: 1.6 }
             }
-            height: Theme.taskbarHeight
-            radius: Theme.radiusBar
+            Behavior on height {
+                enabled: pill.vertical && !Theme.reducedMotion
+                NumberAnimation { duration: Theme.durationLiquidIn; easing.type: Easing.OutBack; easing.overshoot: 1.6 }
+            }
+            // Attached to the edge, its side against the edge is square.
+            readonly property real outer: Theme.barFloating ? Theme.radiusBar : 0
+            topLeftRadius: edge === "top" || edge === "left" ? outer : Theme.radiusBar
+            topRightRadius: edge === "top" || edge === "right" ? outer : Theme.radiusBar
+            bottomLeftRadius: edge === "bottom" || edge === "left" ? outer : Theme.radiusBar
+            bottomRightRadius: edge === "bottom" || edge === "right" ? outer : Theme.radiusBar
             color: Theme.liquid
 
             HoverHandler {
@@ -207,13 +251,16 @@ Scope {
             MouseArea {
                 anchors.fill: parent
                 acceptedButtons: Qt.RightButton
-                onClicked: event => Menus.open(scope.at(event.x + pill.x), Menus.barItems())
+                onClicked: event => Menus.open(scope.at(pill.vertical ? event.y + pill.y : event.x + pill.x), Menus.barItems())
             }
 
-            RowLayout {
+            // Across the bar, or down it on a side.
+            GridLayout {
                 id: row
                 anchors.centerIn: parent
-                spacing: Theme.space1
+                flow: pill.vertical ? GridLayout.TopToBottom : GridLayout.LeftToRight
+                rowSpacing: Theme.space1
+                columnSpacing: Theme.space1
 
                 BarButton {
                     implicitWidth: Theme.barButton
@@ -227,22 +274,23 @@ Scope {
                 // The dividers: 1 x 24 px hairlines.
                 Rectangle {
                     visible: apps.visible
-                    Layout.leftMargin: 2
-                    Layout.rightMargin: 2
-                    implicitWidth: 1
-                    implicitHeight: 24
+                    Layout.margins: 2
+                    Layout.alignment: Qt.AlignCenter
+                    implicitWidth: pill.vertical ? 24 : 1
+                    implicitHeight: pill.vertical ? 1 : 24
                     color: Theme.border
                 }
 
                 Item {
                     id: apps
-                    implicitWidth: pills.implicitWidth
-                    implicitHeight: Theme.barButton
+                    implicitWidth: pill.vertical ? Theme.barButton : pills.implicitWidth
+                    implicitHeight: pill.vertical ? pills.implicitHeight : Theme.barButton
                     visible: scope.shownItems.length > 0
 
-                    Row {
+                    Grid {
                         id: pills
                         spacing: Theme.space1
+                        columns: pill.vertical ? 1 : Math.max(1, repeater.count)
 
                         Repeater {
                             id: repeater
@@ -271,23 +319,41 @@ Scope {
                         property real pressX: 0
                         property string pressRef: ""
 
-                        function pillAt(x) {
+                        // Positions along the bar: x across the screen, y down a side.
+                        function alongOf(event) {
+                            return pill.vertical ? event.y : event.x;
+                        }
+
+                        function startOf(button) {
+                            return pill.vertical ? button.y : button.x;
+                        }
+
+                        function sizeOf(button) {
+                            return pill.vertical ? button.height : button.width;
+                        }
+
+                        function pillAt(at) {
                             for (let index = 0; index < repeater.count; index++) {
                                 const button = repeater.itemAt(index);
-                                if (button && x >= button.x && x < button.x + button.width) return button;
+                                if (button && at >= startOf(button) && at < startOf(button) + sizeOf(button)) return button;
                             }
                             return null;
                         }
 
+                        // Where the bar's apps start, along the screen.
+                        function origin() {
+                            return pill.vertical ? pill.y + row.y + apps.y : pill.x + row.x + apps.x;
+                        }
+
                         function centreOf(button) {
-                            return pill.x + row.x + apps.x + button.x + button.width / 2;
+                            return origin() + startOf(button) + sizeOf(button) / 2;
                         }
 
                         onPositionChanged: event => {
-                            const button = pillAt(event.x);
+                            const button = pillAt(alongOf(event));
                             if (scope.dragRef === "") {
                                 scope.hoverChanged(button ? button.item.ref : "", button ? centreOf(button) : 0);
-                                if (pressed && pressRef !== "" && Math.abs(event.x - pressX) > 5 && (event.buttons & Qt.LeftButton)) {
+                                if (pressed && pressRef !== "" && Math.abs(alongOf(event) - pressX) > 5 && (event.buttons & Qt.LeftButton)) {
                                     scope.dragRef = pressRef;
                                     scope.dragOrder = Taskbar.items.map(item => item.ref);
                                     scope.previewRef = "";
@@ -295,7 +361,7 @@ Scope {
                                 }
                                 return;
                             }
-                            scope.ghostX = pill.x + row.x + apps.x + event.x;
+                            scope.ghostX = origin() + alongOf(event);
                             if (!button || button.item.ref === scope.dragRef) {
                                 mergeHold.stop();
                                 scope.mergeCandidate = "";
@@ -304,7 +370,7 @@ Scope {
                             }
                             // The middle half of another pill: hold to make a folder. Its outer
                             // quarters: move past it.
-                            const within = (event.x - button.x) / button.width;
+                            const within = (alongOf(event) - startOf(button)) / sizeOf(button);
                             if (within > 0.25 && within < 0.75) {
                                 if (scope.mergeCandidate !== button.item.ref) {
                                     scope.mergeCandidate = button.item.ref;
@@ -323,8 +389,8 @@ Scope {
                         }
 
                         onPressed: event => {
-                            const button = pillAt(event.x);
-                            pressX = event.x;
+                            const button = pillAt(alongOf(event));
+                            pressX = alongOf(event);
                             pressRef = button ? button.item.ref : "";
                         }
 
@@ -346,7 +412,7 @@ Scope {
                                 }
                                 return;
                             }
-                            const button = pillAt(event.x);
+                            const button = pillAt(alongOf(event));
                             if (!button || button.item.ref !== pressRef) return;
                             scope.press(button.item, event.button, centreOf(button));
                         }
@@ -357,8 +423,8 @@ Scope {
                     // The dragged pill, under the pointer.
                     Rectangle {
                         visible: scope.dragRef !== ""
-                        x: scope.ghostX - pill.x - row.x - apps.x - width / 2
-                        y: -4
+                        x: pill.vertical ? -4 : scope.ghostX - pill.x - row.x - apps.x - width / 2
+                        y: pill.vertical ? scope.ghostX - pill.y - row.y - apps.y - height / 2 : -4
                         width: Theme.barButton
                         height: Theme.barButton
                         radius: Theme.radiusCard
@@ -377,10 +443,10 @@ Scope {
                 }
 
                 Rectangle {
-                    Layout.leftMargin: 2
-                    Layout.rightMargin: 2
-                    implicitWidth: 1
-                    implicitHeight: 24
+                    Layout.margins: 2
+                    Layout.alignment: Qt.AlignCenter
+                    implicitWidth: pill.vertical ? 24 : 1
+                    implicitHeight: pill.vertical ? 1 : 24
                     color: Theme.border
                 }
 
@@ -388,7 +454,7 @@ Scope {
                     id: chevron
                     implicitWidth: Theme.barButton
                     implicitHeight: Theme.barButton
-                    glyph: "pan-up-symbolic"
+                    glyph: ({ bottom: "pan-up-symbolic", top: "pan-down-symbolic", left: "pan-end-symbolic", right: "pan-start-symbolic" })[Theme.barEdge]
                     label: "Show hidden icons"
                     active: ShellState.panel === "tray" && ShellState.panelScreen === scope.screenName
                     onClicked: ShellState.togglePanel("tray", scope.screenName)
@@ -443,28 +509,29 @@ Scope {
         }
     }
 
-    // While the bar auto-hides: the screen's bottom edge, which brings it back when touched
+    // While the bar auto-hides: the screen's edge it's on, which brings it back when touched
     // (and keeps it while the pointer rests there), with a handle in the middle while hidden.
     // A few pixels only: it takes the clicks meant for windows beneath it.
     PanelWindow {
         screen: scope.modelData
         visible: scope.autoHide
         anchors {
-            bottom: true
-            left: true
-            right: true
+            bottom: Theme.barEdge !== "top"
+            top: Theme.barEdge !== "bottom"
+            left: Theme.barEdge !== "right"
+            right: Theme.barEdge !== "left"
         }
         implicitHeight: 4
+        implicitWidth: 4
         exclusiveZone: 0
         color: "transparent"
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "graphite-bar-edge"
 
         Rectangle {
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.bottom: parent.bottom
-            width: 56
-            height: 4
+            anchors.centerIn: parent
+            width: Theme.barVertical ? 4 : 56
+            height: Theme.barVertical ? 56 : 4
             radius: 2
             color: Theme.handle
             opacity: scope.shown ? 0 : 1
@@ -491,30 +558,55 @@ Scope {
         targetFor: hwnd => scope.genieTarget(hwnd)
     }
 
+    // The pill where it sits when up, on the screen: its rectangle.
+    function pillPlace() {
+        const thickness = Theme.taskbarHeight;
+        const edge = Theme.barEdge;
+        const across = edge === "bottom" ? modelData.height - Theme.barInset - thickness
+            : edge === "right" ? modelData.width - Theme.barInset - thickness
+            : Theme.barInset;
+        return Theme.barVertical
+            ? { x: across, y: pill.start, width: thickness, height: pill.length }
+            : { x: pill.start, y: across, width: pill.length, height: thickness };
+    }
+
     // Where a window lands on the bar: its button's icon (whichever button holds it, a folder's
-    // included), measured where the bar sits when up; the middle of the bar without one.
+    // included), measured where the bar sits when up; the middle of the bar without one. With
+    // it, the bar's edge and its inner face (the line the liquid rises from).
     function genieTarget(hwnd) {
         const size = 32;
-        const pillTop = modelData.height - Theme.barInset - pill.height;
+        const place = pillPlace();
+        const edge = Theme.barEdge;
+        const face = edge === "bottom" ? place.y : edge === "top" ? place.y + place.height : edge === "left" ? place.x + place.width : place.x;
         const buttons = Array.from({ length: repeater.count }, (_, index) => repeater.itemAt(index)).filter(Boolean);
         const button = buttons.find(candidate => (candidate.item.windows || []).some(window => window.hwnd === hwnd))
             || buttons.find(candidate => JSON.stringify(candidate.item).includes(hwnd));
-        if (!button) return { x: pill.x + (pill.width - size) / 2, y: pillTop + (pill.height - size) / 2, width: size, height: size };
-        const centreX = pill.x + row.x + apps.x + button.x + button.iconCentre;
-        const centreY = pillTop + row.y + apps.y + button.y + button.height / 2;
-        return { x: centreX - size / 2, y: centreY - size / 2, width: size, height: size };
+        let centreX = place.x + place.width / 2;
+        let centreY = place.y + place.height / 2;
+        if (button) {
+            const origin = pill.mapFromItem(button, 0, 0);
+            centreX = place.x + origin.x + (Theme.barVertical ? button.width / 2 : button.iconCentre);
+            centreY = place.y + origin.y + button.height / 2;
+        }
+        return { x: centreX - size / 2, y: centreY - size / 2, width: size, height: size, edge: edge, face: face };
     }
 
-    // Where a menu opens over the bar, at x along it.
-    function at(x) {
-        return { screen: screenName, x: x, y: modelData.height - Theme.barTop - Theme.space2, above: true };
+    // Where a menu opens from the bar, centred on a point along it: poured out of the bar's
+    // inner side (Menu.qml).
+    function at(along) {
+        const edge = Theme.barEdge;
+        const gap = Theme.barTop + Theme.space2;
+        if (edge === "bottom") return { screen: screenName, x: along - 110, y: modelData.height - gap, above: true, fromBar: true };
+        if (edge === "top") return { screen: screenName, x: along - 110, y: gap, above: false, fromBar: true };
+        if (edge === "left") return { screen: screenName, x: gap, y: along - 24, above: false, fromBar: true };
+        return { screen: screenName, x: modelData.width - gap - 220, y: along - 24, above: false, fromBar: true };
     }
 
     function openFolder(ref, rename) {
         const item = itemByRef(ref);
         const button = Array.from({ length: repeater.count }, (_, index) => repeater.itemAt(index)).find(candidate => candidate && candidate.item.ref === ref);
-        const x = button ? pill.x + row.x + apps.x + button.x + button.width / 2 : modelData.width / 2;
-        ShellState.openPopover(screenName, ref, x);
+        const along = button ? pointer.centreOf(button) : (Theme.barVertical ? modelData.height : modelData.width) / 2;
+        ShellState.openPopover(screenName, ref, along);
         if (rename && item) ShellState.renaming = item.id;
         else if (rename) ShellState.renaming = ref.slice("folder:".length);
     }
@@ -523,7 +615,7 @@ Scope {
     function press(item, button, x) {
         previewRef = "";
         if (button === Qt.RightButton) {
-            Menus.open(at(x - 100), item.type === "folder" ? Menus.folderItems(item) : Menus.appItems(item, at(x - 100), null));
+            Menus.open(at(x), item.type === "folder" ? Menus.folderItems(item) : Menus.appItems(item, at(x), null));
             return;
         }
         if (button === Qt.MiddleButton) {
@@ -541,10 +633,12 @@ Scope {
 
     // ---------- what opens from it ----------
 
-    // From the window's right edge to the bar's: the panels line up with the bar's end.
-    readonly property real barRightInset: (bar.width - pill.width) / 2
+    // From the screen's far end (right, or bottom for a side) to the bar's: the panels line up
+    // with the bar's end.
+    readonly property real barRightInset: pill.room - pill.start - pill.length
 
     QuickSettings {
+        id: quickPanel
         screen: scope.modelData
         screenName: scope.screenName
         barWindow: bar
@@ -552,6 +646,7 @@ Scope {
     }
 
     CalendarPanel {
+        id: calendarPanel
         screen: scope.modelData
         screenName: scope.screenName
         barWindow: bar
@@ -559,13 +654,15 @@ Scope {
     }
 
     TrayPanel {
+        id: trayPanel
         screen: scope.modelData
         screenName: scope.screenName
         barWindow: bar
-        centreX: pill.x + row.x + chevron.x + chevron.width / 2
+        centreX: Theme.barVertical ? pill.start + row.y + chevron.y + chevron.height / 2 : pill.start + row.x + chevron.x + chevron.width / 2
     }
 
     Popover {
+        id: popoverPanel
         screen: scope.modelData
         screenName: scope.screenName
         barWindow: bar
@@ -578,6 +675,7 @@ Scope {
     }
 
     TagPanel {
+        id: tagPanel
         screen: scope.modelData
         screenName: scope.screenName
         barWindow: bar

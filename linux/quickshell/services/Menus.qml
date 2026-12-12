@@ -13,7 +13,7 @@ Singleton {
     readonly property var separator: ({ separator: true })
 
     function open(at, items) {
-        ShellState.openMenu(at.screen, at.x, at.y, at.above, items);
+        ShellState.openMenu(at.screen, at.x, at.y, at.above, items, at.fromBar);
     }
 
     function windowTitle(window) {

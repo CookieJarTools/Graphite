@@ -100,19 +100,31 @@ Item {
 
     // ---------- the liquid ----------
 
-    // The bar's top over the button, and the column of liquid that rises from it there.
-    readonly property real barTop: to.y + to.height / 2 - Theme.taskbarHeight / 2
+    // The bar's inner face at the button, and the column of liquid that rises from it there,
+    // away from the bar's edge (Bar.genieTarget gives both).
+    readonly property string edge: to.edge || "bottom"
+    readonly property bool vertical: edge === "left" || edge === "right"
+    readonly property real face: to.face !== undefined ? to.face : to.y + to.height / 2 - Theme.taskbarHeight / 2
     readonly property real iconX: to.x + to.width / 2
+    readonly property real iconY: to.y + to.height / 2
     readonly property real columnHeight: 76
-    readonly property var tip: ({ x: iconX - to.width / 2, y: barTop - columnHeight * 0.62 - to.height / 2, width: to.width, height: to.height })
+    // Out from the face, towards the middle of the screen.
+    readonly property real outward: edge === "bottom" || edge === "right" ? -1 : 1
+    readonly property var tip: {
+        const reach = face + outward * columnHeight * 0.62;
+        return vertical
+            ? { x: reach - to.width / 2, y: iconY - to.height / 2, width: to.width, height: to.height }
+            : { x: iconX - to.width / 2, y: reach - to.height / 2, width: to.width, height: to.height };
+    }
 
     Liquid {
         id: column
         z: 1
-        x: root.iconX - width / 2
-        y: root.barTop - height
-        width: 46
-        height: root.columnHeight
+        edge: root.edge
+        x: root.vertical ? (root.outward < 0 ? root.face - width : root.face) : root.iconX - width / 2
+        y: root.vertical ? root.iconY - height / 2 : (root.outward < 0 ? root.face - height : root.face)
+        width: root.vertical ? root.columnHeight : 46
+        height: root.vertical ? 46 : root.columnHeight
         radius: 23
         fillet: 12
         shadow: false

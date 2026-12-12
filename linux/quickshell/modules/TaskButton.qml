@@ -17,7 +17,7 @@ Rectangle {
     required property int index
     readonly property var item: modelData
     readonly property bool isFolder: item.type === "folder"
-    readonly property bool showLabel: ShellSettings.taskbar.showLabels !== false
+    readonly property bool showLabel: ShellSettings.taskbar.showLabels !== false && !Theme.barVertical
     property bool hovered: false
     property bool pressed: false
     property bool lifted: false     // being dragged: its slot shows where it will land
@@ -43,7 +43,11 @@ Rectangle {
 
     // Up 3 px under the pointer.
     transform: Translate {
-        y: root.hovered && !root.lifted ? -Theme.move(3) : 0
+        readonly property real lift: root.hovered && !root.lifted ? Theme.move(3) : 0
+        // Away from the edge the bar is on.
+        x: Theme.barEdge === "left" ? lift : Theme.barEdge === "right" ? -lift : 0
+        y: Theme.barEdge === "top" ? lift : Theme.barEdge === "bottom" ? -lift : 0
+        Behavior on x { NumberAnimation { duration: Theme.durationLift; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSpring } }
         Behavior on y { NumberAnimation { duration: Theme.durationLift; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSpring } }
     }
 
@@ -166,7 +170,7 @@ Rectangle {
         }
 
         UiText {
-            visible: root.count > 1
+            visible: root.count > 1 && !Theme.barVertical
             text: root.count
             color: Theme.inkMuted
             font.family: Theme.fontMono

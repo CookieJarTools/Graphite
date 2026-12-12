@@ -23,6 +23,11 @@ PanelWindow {
         top: true
         right: true
     }
+    // Clear of the taskbar when it's along the top or down the right.
+    margins {
+        top: Theme.barEdge === "top" ? Theme.barTop : 0
+        right: Theme.barEdge === "right" ? Theme.barTop : 0
+    }
     exclusiveZone: 0
     readonly property real shadowRoom: 40
     implicitWidth: Theme.toastWidth + Theme.space4 + shadowRoom
@@ -51,7 +56,7 @@ PanelWindow {
             Toast {
                 Layout.fillWidth: true
                 gap: stack.spacing
-                attached: index === 0
+                attached: index === 0 && Theme.barEdge !== "top"
                 // Only a notification not shown before slides in.
                 fresh: {
                     const id = modelData.notification ? modelData.notification.id : -1;

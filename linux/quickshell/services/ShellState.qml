@@ -78,8 +78,9 @@ Singleton {
         paletteOpen = !paletteOpen;
     }
 
-    function openMenu(screenName, x, y, above, items) {
-        menu = { screen: screenName, x: x, y: y, above: above, items: items };
+    // `fromBar`: opened from the taskbar, it pours out of it (Menu.qml).
+    function openMenu(screenName, x, y, above, items, fromBar) {
+        menu = { screen: screenName, x: x, y: y, above: above, items: items, fromBar: !!fromBar };
     }
 
     function openPopover(screenName, ref, x) {
@@ -149,6 +150,9 @@ Singleton {
     // Unlocking: Reveal.qml covers the desktop in the dark the lock screen ended on, and lifts
     // the cover once the lock is gone, the taskbar rising in as at sign-in.
     signal unveil()
+    // The screen whose bar a menu is still pouring out of or draining into (Menu.qml), so the
+    // bar stays up until it's done.
+    property string barMenuShown: ""
     function unveilDesktop() {
         introducing = true;
         unveil();

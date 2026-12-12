@@ -45,6 +45,14 @@ PanelWindow {
     }
     Item { id: nothing }
 
+    Binding {
+        target: ShellState
+        property: "barMenuShown"
+        value: root.modelData.name
+        when: root.fromBar && main.shown
+        restoreMode: Binding.RestoreValue
+    }
+
     onMenuChanged: {
         submenu = null;
         selected = -1;
@@ -231,18 +239,22 @@ PanelWindow {
         }
     }
 
-    // Opened over the bar (Bar.qml's at(): just above its top), it sits on the bar and pours
-    // out of it.
-    readonly property bool fromBar: !!menu && !!menu.above && menu.y >= root.height - Theme.barTop - Theme.space2 - 1
+    // Opened from the bar (Bar.qml's at()), it sits on the bar's inner side and pours out of it.
+    readonly property bool fromBar: !!menu && !!menu.fromBar
+    readonly property real fillet: fromBar ? Theme.liquidFillet : 0
 
     MenuList {
         id: main
-        edge: root.fromBar ? "bottom" : ""
+        edge: root.fromBar ? Theme.barEdge : ""
         items: root.menu ? root.menu.items : []
-        x: root.menu ? Math.max(Theme.space2 + (root.fromBar ? Theme.liquidFillet : 0), Math.min(root.menu.x, root.width - width - Theme.space2 - (root.fromBar ? Theme.liquidFillet : 0))) : 0
+        x: !root.menu ? 0
+            : root.fromBar && Theme.barEdge === "left" ? Theme.barTop
+            : root.fromBar && Theme.barEdge === "right" ? root.width - Theme.barTop - width
+            : Math.max(Theme.space2 + root.fillet, Math.min(root.menu.x, root.width - width - Theme.space2 - root.fillet))
         y: !root.menu ? 0
-            : root.fromBar ? root.height - Theme.barTop - height
-            : Math.max(Theme.space2, Math.min(root.menu.above ? root.menu.y - height : root.menu.y, root.height - height - Theme.space2))
+            : root.fromBar && Theme.barEdge === "bottom" ? root.height - Theme.barTop - height
+            : root.fromBar && Theme.barEdge === "top" ? Theme.barTop
+            : Math.max(Theme.space2 + root.fillet, Math.min(root.menu.above ? root.menu.y - height : root.menu.y, root.height - height - Theme.space2 - root.fillet))
         // A drop lands from the corner it was opened at.
         originX: root.menu ? Math.max(0, Math.min(width, root.menu.x - x)) : 0
         originY: root.menu && root.menu.above ? height : 0

@@ -10,21 +10,16 @@ import Quickshell.Widgets
 import qs.config
 import qs.services
 
-PanelWindow {
+BarPanel {
     id: root
 
     property var bar: null
 
     readonly property var item: bar && bar.previewRef !== "" ? Taskbar.items.find(candidate => candidate.ref === bar.previewRef) || null : null
     readonly property var windows: item ? item.windows.slice(0, 4) : []
-    readonly property bool open: windows.length > 0
+    open: windows.length > 0
 
-    visible: open || frame.shown
-    anchors {
-        bottom: true
-        left: true
-    }
-    // Poured out of the bar's top over the pill (Liquid.qml); kept in place while it drains.
+    // Poured out of the bar over the pill (BarPanel.qml); kept in place while it drains.
     property real heldWidth: 200
     property real heldHeight: 100
     readonly property real cardsWidth: cards.implicitWidth + Theme.space2 * 2
@@ -34,14 +29,9 @@ PanelWindow {
     property real lastX: 0
     readonly property real centreX: bar && bar.previewRef !== "" ? bar.previewX : lastX
     onCentreXChanged: if (bar && bar.previewRef !== "") lastX = bar.previewX
-    margins {
-        bottom: Theme.barTop
-        left: Math.max(Theme.space2, Math.min(centreX - implicitWidth / 2, screen.width - implicitWidth - Theme.space2))
-    }
-    exclusiveZone: 0
-    implicitWidth: heldWidth + Theme.liquidFillet * 2
-    implicitHeight: heldHeight
-    color: "transparent"
+    along: centreX
+    contentWidth: heldWidth
+    contentHeight: heldHeight
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.namespace: "graphite-panel"
 
@@ -54,12 +44,9 @@ PanelWindow {
         }
     }
 
-    Liquid {
+    Item {
         id: frame
-        x: Theme.liquidFillet
-        width: root.heldWidth
-        height: root.heldHeight
-        open: root.open
+        anchors.fill: parent
 
         RowLayout {
             id: cards

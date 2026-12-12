@@ -207,6 +207,9 @@ Scope {
         target: "taskbar"
 
         function items(): string { return JSON.stringify(Taskbar.items); }
+        // Its place: position bottom|top|left|right, alignment start|center|end.
+        function position(edge: string): void { ShellSettings.setTaskbar("position", edge); }
+        function alignment(align: string): void { ShellSettings.setTaskbar("alignment", align); }
         function windows(): string { return JSON.stringify(Taskbar.windows); }
         function settings(): string { return JSON.stringify(ShellSettings.values); }
         function rebuild(): void { Taskbar.refresh(); }

@@ -2,7 +2,10 @@ pragma Singleton
 // Everything the shell keeps between sessions, in its state folder as settings.json (the
 // Windows version's settings.json, the parts that apply here):
 //   taskbar   { combine, separate, items, showLabels, alwaysAutoHide, autoHideWhenMaximised,
-//               tags, tagged }  (taskbar-model.js and window-tags.js describe these)
+//               tags, tagged }  (taskbar-model.js and window-tags.js describe these), and its
+//               place: position (bottom, top, left, right), alignment (start, center, end),
+//               size (small, medium, large), attached (to the edge, not floating)
+//   clock     { twelveHour, seconds, hideDate } (Clocks.qml)
 //   pinned    the launcher's Pinned apps (desktop entry ids)
 //   labels    { entryId: "Dev" | "Media" | "Games" | "Social" | "System" }
 //   aliases   { entryId: "XX" }, the user's own launcher aliases

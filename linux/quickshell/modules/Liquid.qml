@@ -145,7 +145,8 @@ Item {
     // ---------- drawing ----------
 
     RectangularShadow {
-        visible: root.shadow && root.shown
+        // Attached to what it pours out of, it casts none: a shadow over the join drew a line.
+        visible: root.shadow && root.shown && root.edge === ""
         x: root.bodyX
         y: root.bodyY
         width: root.bodyWidth

@@ -19,11 +19,10 @@ PanelFrame {
     panelWidth: (count === 0 ? emptyText.implicitWidth : columns * 38) + Theme.space4 * 2
     property string hovered: ""
 
-    // Where a menu opens: over the clicked icon's column, above the panel.
+    // Where a menu opens: at the clicked icon (the panel has gone by then).
     function menuAt(cell) {
         const point = cell.mapToItem(null, 0, 0);
-        const top = root.screen.height - root.margins.bottom - root.implicitHeight;
-        return { screen: root.screenName, x: root.margins.left + point.x, y: top - Theme.space2, above: true };
+        return { screen: root.screenName, x: root.originX + point.x, y: root.originY + point.y, above: false };
     }
 
     // A right click's menu waits until the panel's window has gone: going after the menu had

@@ -96,7 +96,7 @@ ColumnLayout {
 
         CpRow {
             label: "Auto-hide taskbar"
-            hint: "It slides away; touch the bottom edge to bring it back"
+            hint: "It slides away; touch its edge of the screen to bring it back"
             ToggleSwitch {
                 on: !!page.values.taskbar.alwaysAutoHide
                 onToggled: ShellSettings.setTaskbar("alwaysAutoHide", !page.values.taskbar.alwaysAutoHide)
@@ -174,6 +174,71 @@ ColumnLayout {
 
     CpSection {
         title: "Taskbar"
+
+        CpRow {
+            label: "Position"
+            hint: "The edge of the screen it sits on"
+            CpSegments {
+                value: Theme.barEdge
+                options: [{ value: "bottom", label: "Bottom" }, { value: "top", label: "Top" }, { value: "left", label: "Left" }, { value: "right", label: "Right" }]
+                onPicked: value => ShellSettings.setTaskbar("position", value)
+            }
+        }
+
+        CpRow {
+            label: "Alignment"
+            hint: "Where along that edge"
+            CpSegments {
+                value: Theme.barAlign
+                options: Theme.barVertical
+                    ? [{ value: "start", label: "Top" }, { value: "center", label: "Centre" }, { value: "end", label: "Bottom" }]
+                    : [{ value: "start", label: "Left" }, { value: "center", label: "Centre" }, { value: "end", label: "Right" }]
+                onPicked: value => ShellSettings.setTaskbar("alignment", value)
+            }
+        }
+
+        CpRow {
+            label: "Size"
+            CpSegments {
+                value: page.values.taskbar.size || "medium"
+                options: [{ value: "small", label: "Small" }, { value: "medium", label: "Medium" }, { value: "large", label: "Large" }]
+                onPicked: value => ShellSettings.setTaskbar("size", value)
+            }
+        }
+
+        CpRow {
+            label: "Float off the edge"
+            hint: "Off, it's attached to the edge of the screen"
+            ToggleSwitch {
+                on: page.values.taskbar.attached !== true
+                onToggled: ShellSettings.setTaskbar("attached", page.values.taskbar.attached !== true)
+            }
+        }
+
+        CpRow {
+            label: "24-hour clock"
+            ToggleSwitch {
+                on: !Clocks.twelveHour
+                onToggled: Clocks.set("twelveHour", !Clocks.twelveHour)
+            }
+        }
+
+        CpRow {
+            label: "Show seconds"
+            ToggleSwitch {
+                on: Clocks.seconds
+                onToggled: Clocks.set("seconds", !Clocks.seconds)
+            }
+        }
+
+        CpRow {
+            label: "Show the date"
+            hint: "Under the time (not with the taskbar down a side)"
+            ToggleSwitch {
+                on: Clocks.showDate
+                onToggled: Clocks.set("hideDate", Clocks.showDate)
+            }
+        }
 
         CpRow {
             label: "Show app names"

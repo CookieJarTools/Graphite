@@ -18,8 +18,8 @@ Rectangle {
     readonly property var battery: UPower.displayDevice
     readonly property bool hasBattery: battery !== null && battery.isLaptopBattery && battery.isPresent
 
-    implicitWidth: glyphs.implicitWidth + Theme.space3 * 2
-    implicitHeight: Theme.barButton
+    implicitWidth: Theme.barVertical ? Theme.barButton : glyphs.implicitWidth + Theme.space3 * 2
+    implicitHeight: Theme.barVertical ? glyphs.implicitHeight + Theme.space3 * 2 : Theme.barButton
     radius: Theme.radiusCard
     color: active ? Theme.activeRow : mouse.containsMouse ? Theme.hoverIcon : "transparent"
     scale: mouse.pressed ? Theme.grow(0.94) : 1
@@ -32,10 +32,12 @@ Rectangle {
 
     PwObjectTracker { objects: [Pipewire.defaultAudioSink] }
 
-    RowLayout {
+    GridLayout {
         id: glyphs
         anchors.centerIn: parent
-        spacing: Theme.space3
+        flow: Theme.barVertical ? GridLayout.TopToBottom : GridLayout.LeftToRight
+        rowSpacing: Theme.space3
+        columnSpacing: Theme.space3
 
         Glyph {
             name: Network.wired && !Network.wifiEnabled ? "network-wired-symbolic" : "network-wireless-signal-excellent-symbolic"

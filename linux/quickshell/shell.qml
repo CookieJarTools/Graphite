@@ -49,6 +49,12 @@ ShellRoot {
         property: "reducedMotion"
         value: !!ShellSettings.values && ShellSettings.values.windowAnimations === false
     }
+    // The taskbar's place and size (ShellSettings.taskbar; Personalisation).
+    readonly property var taskbarLook: ShellSettings.taskbar || ({})
+    Binding { target: Theme; property: "barEdge"; value: ["bottom", "top", "left", "right"].includes(root.taskbarLook.position) ? root.taskbarLook.position : "bottom" }
+    Binding { target: Theme; property: "barAlign"; value: ["start", "center", "end"].includes(root.taskbarLook.alignment) ? root.taskbarLook.alignment : "center" }
+    Binding { target: Theme; property: "barScale"; value: ({ small: 0.82, large: 1.18 })[root.taskbarLook.size] || 1 }
+    Binding { target: Theme; property: "barFloating"; value: root.taskbarLook.attached !== true }
     onDarkChanged: Desktop.applyLook(dark)
     // The apps take the accent too.
     Connections {

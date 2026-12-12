@@ -9,40 +9,27 @@ import Quickshell.Hyprland
 import qs.config
 import qs.services
 
-PanelWindow {
+BarPanel {
     id: root
 
     required property string screenName
     property var barWindow: null
 
     readonly property var state: ShellState.tagPanel
-    readonly property bool open: state !== null && state.screen === screenName
+    open: state !== null && state.screen === screenName
     property string colour: "blue"
 
-    visible: open
-    anchors {
-        bottom: true
-        left: true
-    }
-    margins {
-        bottom: Theme.barTop + Theme.space2
-        left: state ? Math.max(Theme.space2, Math.min(state.x, screen.width - implicitWidth - Theme.space2)) : 0
-    }
-    exclusiveZone: 0
-    implicitWidth: 320
-    implicitHeight: column.implicitHeight + Theme.space4 * 2
-    color: "transparent"
+    // Poured out of the bar (BarPanel.qml), from where it was asked for.
+    property real lastX: 0
+    onStateChanged: if (state) lastX = state.x + 160
+    along: state ? state.x + 160 : lastX
+    contentWidth: 320
+    contentHeight: column.implicitHeight + Theme.space4 * 2
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.namespace: "graphite-panel"
     WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
-    PopIn {
-        id: arrive
-        target: card
-    }
-
     onOpenChanged: if (open) {
-        arrive.restart();
         colour = Taskbar.freeColour();
         nameInput.text = "";
         nameInput.forceActiveFocus();
@@ -59,14 +46,9 @@ PanelWindow {
         ShellState.tagPanel = null;
     }
 
-    Rectangle {
+    Item {
         id: card
         anchors.fill: parent
-        transformOrigin: Item.Bottom
-        radius: Theme.radiusLg
-        color: Theme.glass(Theme.panel, 0.94)
-        border.color: Theme.glassEdge
-        border.width: 1
 
         ColumnLayout {
             id: column
