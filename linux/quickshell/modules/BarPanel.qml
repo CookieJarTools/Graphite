@@ -85,8 +85,10 @@ PanelWindow {
     // Tells the taskbar how far along it this reaches while it shows (ShellState.barReach).
     property string reachKey: ""
     Component.onCompleted: reachKey = ShellState.newReachKey()
-    readonly property real reachFrom: vertical ? originY + card.y : originX + card.x
-    readonly property real reachTo: reachFrom + (vertical ? card.height : card.width)
+    // Sliding, it also takes in where it's going, so the bar is there before it is.
+    readonly property real slideTo: Math.max(fillet + Theme.space2, Math.min(along - (vertical ? contentHeight : contentWidth) / 2, room - (vertical ? contentHeight : contentWidth) - fillet - Theme.space2))
+    readonly property real reachFrom: Math.min(vertical ? originY + card.y : originX + card.x, slides ? (vertical ? originY : originX) + slideTo : Infinity)
+    readonly property real reachTo: Math.max((vertical ? originY + card.y + card.height : originX + card.x + card.width), slides ? (vertical ? originY : originX) + slideTo + (vertical ? contentHeight : contentWidth) : -Infinity)
     function report() {
         if (card.shown && screen) ShellState.setReach(reachKey, screen.name, reachFrom, reachTo);
         else ShellState.clearReach(reachKey);
