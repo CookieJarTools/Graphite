@@ -1,0 +1,41 @@
+# A Graphite release: pushing a version tag (git tag v0.2.0 && git push origin v0.2.0) builds
+# the USB image from that tag (linux/installer/build-iso.sh) and attaches it to a GitHub
+# Release of the same name, with notes made from the commits since the last one.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  iso:
+    runs-on: ubuntu-latest
+    # archiso needs Arch, and mounts while it builds.
+    container:
+      image: archlinux:latest
+      options: --privileged
+    steps:
+      - name: Install git
+        run: pacman -Syu --noconfirm git github-cli
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the whole history and its tags, as the installed copy pulls updates from it
+
+      - name: Build the USB image
+        env:
+          GRAPHITE_VERSION: ${{ github.ref_name }}
+        run: bash linux/installer/build-iso.sh "$GITHUB_WORKSPACE"
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          cd linux/installer/out
+          sha256sum graphite-*.iso > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" graphite-*.iso SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --title "Graphite ${GITHUB_REF_NAME#v}" --generate-notes

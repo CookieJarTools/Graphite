@@ -7,6 +7,8 @@
 #   sudo bash linux/installer/build-iso.sh /mnt/StartMenu
 #
 # The image lands in linux/installer/out/. Write it to a USB stick with Rufus or balenaEtcher.
+# Its version is the newest tag (git tag v0.2.0), or GRAPHITE_VERSION when that is set; a
+# release (.github/workflows/release.yml) builds it from the tag pushed.
 set -euo pipefail
 repo="$(cd "${1:?give the path of the repository}" && pwd)"
 out="$repo/linux/installer/out"
@@ -26,12 +28,18 @@ mkdir -p "$work" "$out"
 cp -r /usr/share/archiso/configs/releng "$work/profile"
 profile="$work/profile"
 
+git config --global --add safe.directory "$repo"
+version="${GRAPHITE_VERSION:-$(git -C "$repo" describe --tags --always 2>/dev/null || echo dev)}"
+version="${version#v}"
+echo "Graphite $version"
+
 # Its name, on the stick and in the boot menu.
 sed -i \
     -e 's/^iso_name=.*/iso_name="graphite"/' \
     -e 's/^iso_label=.*/iso_label="GRAPHITE_$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y%m)"/' \
     -e 's/^iso_publisher=.*/iso_publisher="Graphite"/' \
     -e 's/^iso_application=.*/iso_application="Graphite installer"/' \
+    -e "s/^iso_version=.*/iso_version=\"$version\"/" \
     "$profile/profiledef.sh"
 grep -rl "Arch Linux install medium" "$profile" | xargs -r sed -i 's/Arch Linux install medium/Graphite installer/g'
 
@@ -88,7 +96,6 @@ PROFILE
 # Graphite's repository as committed (a clean clone: Unix line endings, none of the test
 # VM, nothing built), its git history with it and its origin pointing at GitHub, so the
 # installed copy can pull updates and push changes. Commit before building.
-git config --global --add safe.directory "$repo"
 git clone --quiet --no-local "$repo" "$profile/airootfs/usr/share/graphite-desk"
 origin="$(git -C "$repo" remote get-url origin 2>/dev/null || true)"
 [ -n "$origin" ] && git -C "$profile/airootfs/usr/share/graphite-desk" remote set-url origin "$origin"
@@ -132,9 +139,11 @@ sed -i 's|^file_permissions=(|file_permissions=(\n  ["/usr/local/bin/graphite-in
 
 # Made inside the build folder, then copied out: big writes to a VM's shared folder can fail.
 mkarchiso -v -w "$work/work" -o "$work/out" "$profile"
-# Named for the hour it was made, so an older image a test VM still has open can stay.
+# Named for its version, and locally for the hour it was made too, so an older image a test
+# VM still has open can stay. A release (CI set) gets the version alone.
 for image in "$work/out"/*.iso; do
-    name="$(basename "$image" -x86_64.iso)-$(date +%H%M)-x86_64.iso"
+    name="graphite-$version-x86_64.iso"
+    [ -n "${CI:-}" ] || name="graphite-$version-$(date +%H%M)-x86_64.iso"
     rm -f "$out"/graphite-*.iso 2>/dev/null || true
     cp "$image" "$out/$name"
 done

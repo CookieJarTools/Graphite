@@ -38,3 +38,15 @@ as usual; pushing your own changes needs a GitHub sign-in.
 ## Trying it in a VM first
 
 `linux/vm/make-install-test.ps1` boots the image in a fresh VirtualBox VM with an empty disk.
+
+## Releases
+
+A release is a version tag. Pushing one builds the USB image from it on GitHub
+(`.github/workflows/release.yml`) and attaches it, with its SHA256SUMS, to a GitHub Release
+of the same name:
+
+    git tag v0.2.0
+    git push origin v0.2.0
+
+The image is named for its version (`graphite-0.2.0-x86_64.iso`). A local build takes its
+version from the newest tag, or from `GRAPHITE_VERSION`.
