@@ -23,7 +23,7 @@ PanelWindow {
         return screens.find(candidate => focused && candidate.name === focused.name) || screens[0];
     }
     readonly property bool poured: open && !palette
-    visible: open || card.opacity > 0 || pool.shown
+    visible: open || card.opacity > 0 || flow > 0.002
     anchors {
         top: true
         bottom: true
@@ -110,40 +110,130 @@ PanelWindow {
         }
     }
 
-    // The launcher: poured out of the taskbar at its button, joined to it.
-    property string reachKey: ""
-    Component.onCompleted: reachKey = ShellState.newReachKey()
-    function report() {
-        if (pool.shown && screen) {
-            const from = Theme.barVertical ? margins.top + pool.y : margins.left + pool.x;
-            ShellState.setReach(reachKey, screen.name, from, from + (Theme.barVertical ? pool.height : pool.width));
-        } else ShellState.clearReach(reachKey);
+    // The launcher: in the middle of the screen, where the compact search is, but poured there
+    // out of the taskbar. Liquid wells up out of the launcher button (Liquid.qml), lifts off as
+    // a drop and flows up and out into the launcher's shape, settling with a little overshoot;
+    // then what it holds fades in. Closing, it runs back down into the button. `flow` 0 is in
+    // the bar, 1 the launcher.
+    property real flow: 0
+    readonly property real lift: 0.3
+    NumberAnimation {
+        id: flowOut
+        target: root
+        property: "flow"
+        to: 1
+        duration: Theme.reducedMotion ? 1 : Theme.ms(620)
+        easing.type: Easing.Linear
     }
-    Connections {
-        target: pool
-        function onShownChanged() { root.report(); }
-        function onXChanged() { root.report(); }
-        function onYChanged() { root.report(); }
+    NumberAnimation {
+        id: flowIn
+        target: root
+        property: "flow"
+        to: 0
+        duration: Theme.reducedMotion ? 1 : Theme.ms(380)
+        easing.type: Easing.InQuad
+    }
+    onPouredChanged: {
+        if (poured) {
+            flowIn.stop();
+            flowOut.restart();
+        } else {
+            flowOut.stop();
+            flowIn.restart();
+        }
+    }
+
+    function mix(a, b, t) {
+        return a + (b - a) * t;
+    }
+    function clamp(t) {
+        return Math.max(0, Math.min(1, t));
+    }
+    function easeOut(t) {
+        return 1 - Math.pow(1 - t, 3);
+    }
+    function easeOutBack(t) {
+        const c1 = 1.25, c3 = c1 + 1;
+        return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+    }
+
+    readonly property real along: {
+        const at = ShellState.launcherAlong[screen ? screen.name : ""];
+        return at !== undefined ? at : (Theme.barVertical ? height : width) / 2;
+    }
+    readonly property bool barVertical: Theme.barVertical
+    // The bar's face, in this window (it stops at the bar).
+    readonly property real face: Theme.barEdge === "bottom" ? height : Theme.barEdge === "right" ? width : 0
+    readonly property real outward: Theme.barEdge === "bottom" || Theme.barEdge === "right" ? -1 : 1
+    // The drop over the button, just touching the bar.
+    readonly property real dropAlong: 54
+    readonly property real dropDepth: 110
+    readonly property var dropRect: barVertical
+        ? { x: outward < 0 ? face - dropDepth : face, y: along - dropAlong / 2, width: dropDepth, height: dropAlong }
+        : { x: along - dropAlong / 2, y: outward < 0 ? face - dropDepth : face, width: dropAlong, height: dropDepth }
+    // Where it settles: the middle of the screen.
+    readonly property var homeRect: {
+        const w = Math.min(Theme.launcherWidth, width - Theme.space4 * 2);
+        const top = Math.min(Theme.launcherTop, height * 0.18);
+        const h = Math.min(600, height - top - Theme.space10);
+        return { x: (width - w) / 2, y: top, width: w, height: h };
+    }
+
+    function shapeAt(t) {
+        if (t < lift) {
+            // Welling up out of the button.
+            const u = easeOut(t / lift);
+            const depth = dropDepth * u;
+            const wide = dropAlong * mix(0.6, 1, u);
+            return barVertical
+                ? { x: outward < 0 ? face - depth : face, y: along - wide / 2, width: depth, height: wide }
+                : { x: along - wide / 2, y: outward < 0 ? face - depth : face, width: wide, height: depth };
+        }
+        // Lifted off: flowing up into place, the far side leading and the sides following, then
+        // settling.
+        const u = (t - lift) / (1 - lift);
+        const lead = easeOutBack(clamp(u * 1.15));
+        const follow = easeOutBack(clamp((u - 0.12) / 0.88));
+        const a = root.dropRect, b = root.homeRect;
+        const near = barVertical ? (outward < 0 ? a.x + a.width : a.x) : (outward < 0 ? a.y + a.height : a.y);
+        const far = barVertical ? (outward < 0 ? a.x : a.x + a.width) : (outward < 0 ? a.y : a.y + a.height);
+        const nearTo = barVertical ? (outward < 0 ? b.x + b.width : b.x) : (outward < 0 ? b.y + b.height : b.y);
+        const farTo = barVertical ? (outward < 0 ? b.x : b.x + b.width) : (outward < 0 ? b.y : b.y + b.height);
+        const farNow = mix(far, farTo, lead);
+        const nearNow = mix(near, nearTo, follow);
+        const startNow = barVertical ? mix(a.y, b.y, follow) : mix(a.x, b.x, follow);
+        const endNow = barVertical ? mix(a.y + a.height, b.y + b.height, follow) : mix(a.x + a.width, b.x + b.width, follow);
+        const lo = Math.min(farNow, nearNow), hi = Math.max(farNow, nearNow);
+        return barVertical
+            ? { x: lo, width: hi - lo, y: startNow, height: endNow - startNow }
+            : { x: startNow, width: endNow - startNow, y: lo, height: hi - lo };
     }
 
     Liquid {
         id: pool
+        readonly property var place: root.shapeAt(root.flow)
+        visible: root.flow > 0.002
+        // Part of the bar while it wells out of it; a drop of its own once it lifts off.
+        edge: root.flow < root.lift ? Theme.barEdge : ""
+        pour: 1
+        spread: 1
+        fillet: 14
+        radius: Math.min(Theme.radiusLg * 1.6, width / 2, height / 2)
+        x: place.x
+        y: place.y
+        width: Math.max(0, place.width)
+        height: Math.max(0, place.height)
+    }
 
-        readonly property real along: {
-            const at = ShellState.launcherAlong[root.screen ? root.screen.name : ""];
-            return at !== undefined ? at : (Theme.barVertical ? root.height : root.width) / 2;
-        }
-        // How far it is along its edge, kept clear of the screen's ends (its fillets need room).
-        function place(length, room) {
-            return Math.max(Theme.liquidFillet + Theme.space2, Math.min(along - length / 2, room - length - Theme.liquidFillet - Theme.space2));
-        }
-
-        edge: Theme.barEdge
-        open: root.poured
-        width: Math.min(Theme.launcherWidth, root.width - Theme.space4 * 2)
-        height: Math.min(640, root.height - Theme.space10)
-        x: Theme.barVertical ? (Theme.barEdge === "right" ? root.width - width : 0) : place(width, root.width)
-        y: Theme.barVertical ? place(height, root.height) : (Theme.barEdge === "bottom" ? root.height - height : 0)
+    // What it holds, in place in the middle, faded in once the liquid has got there.
+    Item {
+        x: root.homeRect.x
+        y: root.homeRect.y
+        width: root.homeRect.width
+        height: root.homeRect.height
+        opacity: root.clamp((root.flow - 0.72) / 0.22)
+        visible: opacity > 0
+        enabled: root.poured
 
         MouseArea { anchors.fill: parent } // clicks on it stay on it
 
