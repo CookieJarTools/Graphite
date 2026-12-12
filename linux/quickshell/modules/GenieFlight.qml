@@ -1,6 +1,8 @@
-// One window going into its button on the bar or coming out of it (services/Genie.qml): a
-// picture of the window that shrinks straight into the button's icon as it fades, keeping its
-// shape; coming back, it grows out of the icon into place. `progress` 0 is the window, 1 the icon.
+// One window going into its button on the bar or coming out of it (services/Genie.qml): the
+// bar's liquid wells up out of the bar over the button (Liquid.qml) and the window, pictured,
+// shrinks into the top of it as it fades, keeping its shape; then the liquid sinks back into
+// the bar. Coming back, the liquid wells up first and the window grows out of its top into
+// place as it sinks again. `progress` 0 is the window, 1 the top of the liquid.
 import QtQuick
 import QtQuick.Effects
 import Quickshell.Wayland
@@ -22,8 +24,6 @@ Item {
     property bool ready: false
 
     anchors.fill: parent
-    // Gone by the time it reaches the icon.
-    opacity: 1 - progress * progress
 
     // ---------- the picture ----------
 
@@ -86,6 +86,8 @@ Item {
         readonly property var place: root.placeAt(root.progress)
 
         visible: root.ready
+        // Gone by the time it's into the liquid.
+        opacity: 1 - root.progress * root.progress
         sourceItem: picture
         hideSource: true
         smooth: true
@@ -96,18 +98,39 @@ Item {
         height: place.height
     }
 
+    // ---------- the liquid ----------
+
+    // The bar's top over the button, and the column of liquid that rises from it there.
+    readonly property real barTop: to.y + to.height / 2 - Theme.taskbarHeight / 2
+    readonly property real iconX: to.x + to.width / 2
+    readonly property real columnHeight: 76
+    readonly property var tip: ({ x: iconX - to.width / 2, y: barTop - columnHeight * 0.62 - to.height / 2, width: to.width, height: to.height })
+
+    Liquid {
+        id: column
+        z: 1
+        x: root.iconX - width / 2
+        y: root.barTop - height
+        width: 46
+        height: root.columnHeight
+        radius: 23
+        fillet: 12
+        shadow: false
+    }
+
     // ---------- the shape ----------
 
     function mix(a, b, t) {
         return a + (b - a) * t;
     }
 
-    // The window's rectangle shrunk, keeping its shape, to fit the icon, and centred on it.
+    // The window's rectangle shrunk, keeping its shape, to fit the icon, and centred on the
+    // top of the liquid.
     readonly property var landing: {
-        const scale = Math.min(to.width / from.width, to.height / from.height);
+        const scale = Math.min(tip.width / from.width, tip.height / from.height);
         const width = from.width * scale;
         const height = from.height * scale;
-        return { x: to.x + (to.width - width) / 2, y: to.y + (to.height - height) / 2, width: width, height: height };
+        return { x: tip.x + (tip.width - width) / 2, y: tip.y + (tip.height - height) / 2, width: width, height: height };
     }
 
     function placeAt(progress) {
@@ -126,15 +149,26 @@ Item {
         target: root
         property: "progress"
         to: root.restoring ? 0 : 1
-        duration: Theme.ms(root.restoring ? 240 : 260)
+        duration: Theme.ms(root.restoring ? 300 : 340)
         easing.type: root.restoring ? Easing.OutCubic : Easing.InOutCubic
         onFinished: root.land()
     }
 
+    // Coming back: the liquid wells up first, and the window comes out of it once it's mostly
+    // out, the liquid sinking back as the window grows away.
     Timer {
         id: delay
-        interval: Math.max(1, root.wait)
-        onTriggered: fly.start()
+        interval: Math.max(1, root.wait + Theme.durationLiquidIn * 0.4)
+        onTriggered: {
+            fly.start();
+            sink.start();
+        }
+    }
+
+    Timer {
+        id: sink
+        interval: Theme.ms(110)
+        onTriggered: column.open = false
     }
 
     // The picture is in. It's drawn first, in place, for a few frames (its texture is made on
@@ -154,10 +188,12 @@ Item {
             if (root.frames < 4) return;
             stop();
             if (root.restoring) {
+                column.open = true;
                 delay.start();
                 return;
             }
             if (!root.flight.external) Genie.hide(root.flight);
+            column.open = true;
             startAfterHide.start();
         }
     }
@@ -176,13 +212,15 @@ Item {
             settle.start();
             return;
         }
+        // In: the liquid sinks back into the bar with it.
         Genie.finished(flight);
-        done();
+        column.open = false;
+        settle.start();
     }
 
     Timer {
         id: settle
-        interval: 90
+        interval: Math.max(90, Theme.durationLiquidOut + 40)
         onTriggered: {
             Genie.finished(root.flight);
             root.done();

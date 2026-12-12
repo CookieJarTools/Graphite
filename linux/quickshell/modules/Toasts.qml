@@ -1,5 +1,5 @@
 // Notification pop-ups, stacked in the top-right corner of the focused screen, 16 px in, the
-// newest at the bottom. The window keeps one height, room for the most toasts there can be
+// first hanging from the top edge, the newest at the bottom. The window keeps one height, room for the most toasts there can be
 // and their shadows: grown or shrunk as toasts came and went, Hyprland stretched what was
 // showing for a frame. Only the toasts take the pointer.
 import QtQuick
@@ -38,7 +38,8 @@ PanelWindow {
         id: stack
 
         x: root.shadowRoom
-        y: Theme.space4
+        // Right at the top: the first one hangs from the edge.
+        y: 0
         width: Theme.toastWidth
         spacing: 10
 
@@ -50,6 +51,7 @@ PanelWindow {
             Toast {
                 Layout.fillWidth: true
                 gap: stack.spacing
+                attached: index === 0
                 // Only a notification not shown before slides in.
                 fresh: {
                     const id = modelData.notification ? modelData.notification.id : -1;

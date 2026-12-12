@@ -392,6 +392,9 @@ hl.layer_rule({ match = { namespace = "graphite-(bar|panel|menu|toasts|launcher|
 -- The bar slides by itself; a reload of the shell (as an update to it brings) puts it back at
 -- once rather than fading it out and in.
 hl.layer_rule({ match = { namespace = "graphite-bar.*" }, no_anim = true })
+-- The liquid surfaces (panels, menus, notifications: quickshell/modules/Liquid.qml) pour out
+-- and are drawn back in by themselves, and stay up until they have; a fade on top blurred it.
+hl.layer_rule({ match = { namespace = "graphite-(panel|menu|toasts|popover|liquid)" }, no_anim = true })
 -- The sign-in cover (Reveal.qml) is there at once, over the desktop it then fades away from.
 hl.layer_rule({ match = { namespace = "graphite-reveal" }, no_anim = true })
 

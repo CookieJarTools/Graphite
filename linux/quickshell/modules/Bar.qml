@@ -180,25 +180,20 @@ Scope {
             id: pill
 
             anchors.horizontalCenter: parent.horizontalCenter
+            // The liquid everything else pours out of (Liquid.qml): it comes back up with a
+            // little bounce under its own weight, and stretches and settles as apps come and go.
             y: parent.height - height - Theme.barInset + (scope.shown ? 0 : Theme.move(84))
-            Behavior on y { NumberAnimation { duration: Theme.durationBarMove; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+            Behavior on y { NumberAnimation { duration: scope.shown ? Theme.durationLiquidIn : Theme.durationBarMove; easing.type: scope.shown ? Easing.OutBack : Easing.InBack; easing.overshoot: 1.2 } }
             opacity: scope.shown ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: Theme.durationBarFade; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
             width: Math.min(row.implicitWidth + Theme.barPadding * 2, parent.width - Theme.space4 * 2)
+            Behavior on width {
+                enabled: !Theme.reducedMotion
+                NumberAnimation { duration: Theme.durationLiquidIn; easing.type: Easing.OutBack; easing.overshoot: 1.6 }
+            }
             height: Theme.taskbarHeight
             radius: Theme.radiusBar
-            color: Theme.glass(Theme.panel, 0.82)
-            border.color: Theme.border
-            border.width: 1
-
-            // The light catching its top edge.
-            Rectangle {
-                x: pill.radius
-                y: 1
-                width: pill.width - pill.radius * 2
-                height: 1
-                color: Theme.sheen
-            }
+            color: Theme.liquid
 
             HoverHandler {
                 id: pillHover

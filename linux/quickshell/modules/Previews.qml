@@ -19,27 +19,32 @@ PanelWindow {
     readonly property var windows: item ? item.windows.slice(0, 4) : []
     readonly property bool open: windows.length > 0
 
-    visible: open
+    visible: open || frame.shown
     anchors {
         bottom: true
         left: true
     }
+    // Poured out of the bar's top over the pill (Liquid.qml); kept in place while it drains.
+    property real heldWidth: 200
+    property real heldHeight: 100
+    readonly property real cardsWidth: cards.implicitWidth + Theme.space2 * 2
+    readonly property real cardsHeight: cards.implicitHeight + Theme.space2 * 2
+    onCardsWidthChanged: if (open && cardsWidth > Theme.space2 * 2) heldWidth = cardsWidth
+    onCardsHeightChanged: if (open && cardsHeight > Theme.space2 * 2) heldHeight = cardsHeight
+    property real lastX: 0
+    readonly property real centreX: bar && bar.previewRef !== "" ? bar.previewX : lastX
+    onCentreXChanged: if (bar && bar.previewRef !== "") lastX = bar.previewX
     margins {
-        bottom: Theme.barTop + Theme.space2
-        left: bar ? Math.max(Theme.space2, Math.min(bar.previewX - implicitWidth / 2, screen.width - implicitWidth - Theme.space2)) : 0
+        bottom: Theme.barTop
+        left: Math.max(Theme.space2, Math.min(centreX - implicitWidth / 2, screen.width - implicitWidth - Theme.space2))
     }
     exclusiveZone: 0
-    implicitWidth: cards.implicitWidth + Theme.space2 * 2
-    implicitHeight: cards.implicitHeight + Theme.space2 * 2
+    implicitWidth: heldWidth + Theme.liquidFillet * 2
+    implicitHeight: heldHeight
     color: "transparent"
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.namespace: "graphite-panel"
 
-    onOpenChanged: if (open) arrive.restart()
-    PopIn {
-        id: arrive
-        target: frame
-    }
 
     HoverHandler {
         onHoveredChanged: {
@@ -49,14 +54,12 @@ PanelWindow {
         }
     }
 
-    Rectangle {
+    Liquid {
         id: frame
-        anchors.fill: parent
-        transformOrigin: Item.Bottom
-        radius: Theme.radiusLg
-        color: Theme.glass(Theme.panel, 0.94)
-        border.color: Theme.glassEdge
-        border.width: 1
+        x: Theme.liquidFillet
+        width: root.heldWidth
+        height: root.heldHeight
+        open: root.open
 
         RowLayout {
             id: cards

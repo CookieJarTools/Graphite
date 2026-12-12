@@ -17,13 +17,16 @@ PanelWindow {
     required property var modelData
     screen: modelData
 
-    readonly property var menu: ShellState.menu
-    readonly property bool open: menu !== null && menu.screen === modelData.name
+    // The menu shown, kept while its liquid is drawn back in after it closes.
+    readonly property bool open: ShellState.menu !== null && ShellState.menu.screen === modelData.name
+    property var menu: null
+    readonly property var current: ShellState.menu
+    onCurrentChanged: if (open) menu = current
     property var submenu: null
     property real submenuY: 0
     property int selected: -1
 
-    visible: open
+    visible: open || main.shown
     anchors {
         top: true
         bottom: true
@@ -35,24 +38,23 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "graphite-menu"
     WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    // Only the menus take the pointer, and nothing once closed (while it drains).
     mask: Region {
-        Region { item: main }
-        Region { item: side }
+        Region { item: root.open ? main : nothing }
+        Region { item: root.open ? side : nothing }
     }
+    Item { id: nothing }
 
     onMenuChanged: {
         submenu = null;
         selected = -1;
         if (open) {
             keys.forceActiveFocus();
-            arrive.restart();
+            if (main.open) main.again();
+            else main.open = true;
         }
     }
-
-    PopIn {
-        id: arrive
-        target: main
-    }
+    onOpenChanged: if (!open) main.open = false
 
     HyprlandFocusGrab {
         windows: [root]
@@ -98,7 +100,9 @@ PanelWindow {
         }
     }
 
-    component MenuList: Rectangle {
+    // A menu is a drop of the liquid (Liquid.qml): it lands where it was asked for and spreads
+    // out; a menu from the bar pours out of the bar's top instead.
+    component MenuList: Liquid {
         id: box
 
         property var items: []
@@ -107,19 +111,6 @@ PanelWindow {
         width: Math.max(220, column.implicitWidth + 5 * 2)
         height: column.implicitHeight + 5 * 2
         radius: Theme.radiusCard
-        color: Theme.glass(Theme.panel, 0.94)
-        border.color: Theme.border
-        border.width: 1
-
-        RectangularShadow {
-            z: -1
-            anchors.fill: parent
-            offset.y: 12
-            blur: 32
-            spread: -6
-            radius: parent.radius
-            color: Qt.rgba(0, 0, 0, Theme.dark ? 0.45 : 0.16)
-        }
 
         ColumnLayout {
             id: column
@@ -240,22 +231,35 @@ PanelWindow {
         }
     }
 
+    // Opened over the bar (Bar.qml's at(): just above its top), it sits on the bar and pours
+    // out of it.
+    readonly property bool fromBar: !!menu && !!menu.above && menu.y >= root.height - Theme.barTop - Theme.space2 - 1
+
     MenuList {
         id: main
-        transformOrigin: root.menu && root.menu.above ? Item.Bottom : Item.Top
+        edge: root.fromBar ? "bottom" : ""
         items: root.menu ? root.menu.items : []
-        x: root.menu ? Math.max(Theme.space2, Math.min(root.menu.x, root.width - width - Theme.space2)) : 0
-        y: root.menu ? Math.max(Theme.space2, Math.min(root.menu.above ? root.menu.y - height : root.menu.y, root.height - height - Theme.space2)) : 0
+        x: root.menu ? Math.max(Theme.space2 + (root.fromBar ? Theme.liquidFillet : 0), Math.min(root.menu.x, root.width - width - Theme.space2 - (root.fromBar ? Theme.liquidFillet : 0))) : 0
+        y: !root.menu ? 0
+            : root.fromBar ? root.height - Theme.barTop - height
+            : Math.max(Theme.space2, Math.min(root.menu.above ? root.menu.y - height : root.menu.y, root.height - height - Theme.space2))
+        // A drop lands from the corner it was opened at.
+        originX: root.menu ? Math.max(0, Math.min(width, root.menu.x - x)) : 0
+        originY: root.menu && root.menu.above ? height : 0
     }
 
     // Beside its row: to the right when there is room, else to the left.
     MenuList {
         id: side
         isSide: true
-        visible: root.submenu !== null
-        items: root.submenu || []
+        open: root.open && root.submenu !== null
+        property var lastItems: []
+        items: root.submenu || lastItems
+        onItemsChanged: if (root.submenu) lastItems = root.submenu
         x: main.x + main.width + width + 4 <= root.width ? main.x + main.width + 4 : main.x - width - 4
+        originX: x > main.x ? 0 : width
+        originY: Theme.space3
         // Off the screen while closed, so its part of the window's input region is nowhere.
-        y: visible ? Math.max(Theme.space2, Math.min(root.submenuY - Theme.space1, root.height - height - Theme.space2)) : -10000
+        y: shown ? Math.max(Theme.space2, Math.min(root.submenuY - Theme.space1, root.height - height - Theme.space2)) : -10000
     }
 }

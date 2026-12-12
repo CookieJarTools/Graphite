@@ -1,4 +1,4 @@
-// One notification pop-up: a chip with the app's icon (tinted by how urgent it is), the
+// One notification pop-up, made of the shell's liquid (Liquid.qml): a chip with the app's icon (tinted by how urgent it is), the
 // summary and text, the app's name, x, and its actions (the first filled, the second outlined).
 // A thin accent bar along the bottom runs down while it waits; it leaves after a few seconds
 // unless the pointer is on it (then it starts again) or it is critical; it stays in the
@@ -16,6 +16,7 @@ Item {
     id: root
 
     required property var modelData
+    required property int index
     readonly property var notification: modelData.notification
     property bool fresh: false
     // The stack's gap, taken back as this one closes up when it goes.
@@ -36,23 +37,24 @@ Item {
     Accessible.role: Accessible.Notification
     Accessible.name: notification ? (notification.summary + ". " + notification.body) : ""
 
-    // In from the right, growing from 98%; out to the right, then the stack closes up.
-    Component.onCompleted: if (fresh) arrive.start()
-
-    ParallelAnimation {
-        id: arrive
-        NumberAnimation { target: card; property: "opacity"; from: 0; to: 1; duration: Theme.durationToastIn; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeToast }
-        NumberAnimation { target: slide; property: "x"; from: Theme.slide; to: 0; duration: Theme.durationToastIn; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeToast }
-        NumberAnimation { target: card; property: "scale"; from: Theme.grow(0.98); to: 1; duration: Theme.durationToastIn; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeToast }
+    // The top one hangs from the screen's top edge, poured out of it; the rest are drops that
+    // fall in below it. Leaving, it's drawn back in, then the stack closes up.
+    property bool attached: false
+    Component.onCompleted: {
+        if (fresh) {
+            card.open = true;
+            return;
+        }
+        card.pour = 1;
+        card.spread = 1;
+        card.open = true;
     }
 
     property bool dismissing: false
     SequentialAnimation {
         id: leave
-        ParallelAnimation {
-            NumberAnimation { target: card; property: "opacity"; to: 0; duration: Theme.durationToastOut * 0.55; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut }
-            NumberAnimation { target: slide; property: "x"; to: Theme.slide; duration: Theme.durationToastOut * 0.55; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut }
-        }
+        ScriptAction { script: card.open = false }
+        PauseAnimation { duration: Theme.durationLiquidOut }
         NumberAnimation { target: root; property: "collapse"; to: 0; duration: Theme.durationToastOut * 0.45; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut }
         ScriptAction {
             script: {
@@ -86,29 +88,16 @@ Item {
         onFinished: if (root.remaining <= 0.001) root.goAway(false)
     }
 
-    RectangularShadow {
-        anchors.fill: card
-        opacity: card.opacity
-        offset.y: 12
-        blur: 32
-        spread: -6
-        radius: card.radius
-        color: Qt.rgba(0, 0, 0, Theme.dark ? 0.45 : 0.16)
-        transform: Translate { x: slide.x }
-        visible: root.collapse > 0.5
-    }
-
-    Rectangle {
+    Liquid {
         id: card
 
         width: parent.width
         implicitHeight: lines.implicitHeight + Theme.space3 * 2
+        height: implicitHeight
         radius: Theme.radiusMd
-        color: Theme.glass(Theme.raised, 0.92)
-        border.color: Theme.border
-        border.width: 1
-        clip: true
-        transform: Translate { id: slide }
+        edge: root.attached ? "top" : ""
+        originY: 0
+        open: false
 
         MouseArea {
             id: mouse

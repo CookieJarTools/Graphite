@@ -24,18 +24,22 @@ PanelWindow {
     readonly property bool isFolder: open && item.type === "folder"
     readonly property bool renaming: isFolder && ShellState.renaming === item.id
 
-    visible: open
+    visible: open || card.shown
     anchors {
         bottom: true
         left: true
     }
+    // Poured out of the bar's top, over the pill (Liquid.qml); where it was while it drains.
+    property real lastX: 0
+    readonly property real centreX: state ? state.x : lastX
+    onCentreXChanged: if (state) lastX = state.x
     margins {
-        bottom: Theme.barTop + Theme.space2
-        left: state ? Math.max(Theme.space2, Math.min(state.x - implicitWidth / 2, screen.width - implicitWidth - Theme.space2)) : 0
+        bottom: Theme.barTop
+        left: Math.max(Theme.space2, Math.min(centreX - implicitWidth / 2, screen.width - implicitWidth - Theme.space2))
     }
     exclusiveZone: 0
-    implicitWidth: 320
-    implicitHeight: card.implicitHeight
+    implicitWidth: 320 + Theme.liquidFillet * 2
+    implicitHeight: Math.ceil(card.height)
     color: "transparent"
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.namespace: "graphite-panel"
@@ -45,11 +49,6 @@ PanelWindow {
     // is not on the bar for a moment yet; that is no reason to close.
     property bool shownOnce: false
     onStateChanged: shownOnce = false
-    onOpenChanged: if (open) arrive.restart()
-    PopIn {
-        id: arrive
-        target: card
-    }
     onItemChanged: {
         if (item) shownOnce = true;
         else if (shownOnce && state && state.screen === screenName) ShellState.popover = null;
@@ -95,16 +94,18 @@ PanelWindow {
         return list;
     }
 
-    Rectangle {
+    Liquid {
         id: card
 
-        width: parent.width
-        transformOrigin: Item.Bottom
+        x: Theme.liquidFillet
+        y: parent.height - height
+        width: parent.width - Theme.liquidFillet * 2
+        // Its height while open, kept while it drains (its rows go with the item).
         implicitHeight: column.implicitHeight + Theme.space2 * 2
-        radius: Theme.radiusLg
-        color: Theme.glass(Theme.panel, 0.94)
-        border.color: Theme.glassEdge
-        border.width: 1
+        property real heldHeight: 0
+        onImplicitHeightChanged: if (root.open && implicitHeight > 0) heldHeight = implicitHeight
+        height: root.open ? implicitHeight : heldHeight
+        open: root.open
 
         ColumnLayout {
             id: column

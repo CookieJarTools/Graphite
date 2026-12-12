@@ -1,6 +1,6 @@
-// A panel that opens from the bar: a card (radius 14, 14 px in) over a blur, above it, either
-// lined up with the bar's right end (rightInset) or centred over a point on it (centreX). It
-// rises in and sinks away. It takes the keyboard while open (Escape closes it) and closes on
+// A panel that opens from the bar: liquid poured out of the bar's top (Liquid.qml), 14 px in,
+// either near the bar's right end (rightInset) or centred over a point on it (centreX). It
+// pours out and is drawn back in. It takes the keyboard while open (Escape closes it) and closes on
 // a click anywhere else.
 import QtQuick
 import QtQuick.Layouts
@@ -23,7 +23,7 @@ PanelWindow {
 
     readonly property bool open: ShellState.panel === name && ShellState.panelScreen === screenName
 
-    visible: open || card.opacity > 0
+    visible: open || card.shown
     anchors {
         bottom: true
         right: rightInset >= 0
@@ -32,14 +32,17 @@ PanelWindow {
     // Just above the bar's strip (the bar and a gap on each side of it), placed directly rather
     // than above the space the bar reserves: an auto-hiding bar reserves none, and the panel
     // then covered the bar.
+    // It pours out of the bar's top, so it sits right on it, clear of the bar's rounded end
+    // so its fillets land on the flat.
     margins {
-        bottom: Theme.barTop + Theme.space2
-        right: Math.max(0, rightInset)
+        bottom: Theme.barTop
+        right: Math.max(0, rightInset + Theme.radiusBar)
         left: Math.max(Theme.space2, centreX - implicitWidth / 2)
     }
     exclusionMode: ExclusionMode.Ignore
-    implicitWidth: panelWidth
-    implicitHeight: card.implicitHeight
+    implicitWidth: panelWidth + Theme.liquidFillet * 2
+    // Room for the liquid while it settles to a new height (a page of quick settings, say).
+    implicitHeight: Math.ceil(Math.max(card.implicitHeight, card.height))
     color: "transparent"
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.namespace: "graphite-panel"
@@ -52,33 +55,19 @@ PanelWindow {
         onCleared: ShellState.closePanels()
     }
 
-    Rectangle {
+    Liquid {
         id: card
 
-        width: parent.width
+        x: Theme.liquidFillet
+        y: parent.height - height
+        width: frame.panelWidth
+        height: implicitHeight
         implicitHeight: column.implicitHeight + 14 * 2
-        radius: Theme.radiusLg
-        color: Theme.glass(Theme.panel, 0.94)
-        border.color: Theme.border
-        border.width: 1
-        opacity: frame.open ? 1 : 0
-        transform: Translate {
-            y: frame.open ? 0 : Theme.rise
-            Behavior on y {
-                NumberAnimation {
-                    duration: frame.open ? Theme.durationBase : Theme.durationFast
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: frame.open ? Theme.easeOut : Theme.easeIn
-                }
-            }
+        Behavior on height {
+            enabled: card.settled
+            NumberAnimation { duration: Theme.durationLiquidIn * 0.7; easing.type: Easing.OutBack; easing.overshoot: 1.1 }
         }
-        Behavior on opacity {
-            NumberAnimation {
-                duration: frame.open ? Theme.durationBase : Theme.durationFast
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: frame.open ? Theme.easeOut : Theme.easeIn
-            }
-        }
+        open: frame.open
 
         FocusScope {
             anchors.fill: parent

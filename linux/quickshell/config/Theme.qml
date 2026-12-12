@@ -113,6 +113,12 @@ Singleton {
     readonly property color handle: dark ? "#38ffffff" : "#38000000"
     readonly property color sheen: dark ? "#0affffff" : "#99ffffff"
 
+    // The liquid: the one dark, thick body the taskbar, its panels, menus and notifications are
+    // made of (Liquid.qml). Nearly solid, so where two pieces meet they read as one.
+    readonly property color liquid: dark ? glass(Qt.color("#161618"), 0.94) : glass(Qt.color("#f3f3f5"), 0.95)
+    readonly property color liquidSheen: dark ? "#0dffffff" : "#b3ffffff"
+    readonly property real liquidFillet: 16
+
     // A surface over blur: see-through by `alpha` while blur is on, solid when it's off.
     function glass(colour, alpha) {
         return Qt.rgba(colour.r, colour.g, colour.b, blur ? alpha : 1);
@@ -280,6 +286,10 @@ Singleton {
     readonly property real durationBars: ms(600)
     readonly property real stagger: ms(30)
     readonly property real durationMerge: ms(280)
+    // The liquid pouring out (with its overshoot and settle) and being drawn back in.
+    readonly property real durationLiquidIn: ms(560)
+    readonly property real durationLiquidOut: ms(300)
+    readonly property real liquidOvershoot: 1.35
 
     readonly property real rise: move(8)
     readonly property real slide: move(28)
