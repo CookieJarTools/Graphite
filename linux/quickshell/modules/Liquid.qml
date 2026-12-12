@@ -41,7 +41,9 @@ Item {
 
     readonly property bool vertical: edge === "bottom" || edge === "top"
     readonly property bool horizontal: edge === "left" || edge === "right"
-    readonly property real narrow: 0.42
+    // In a corner it comes out of both edges at once: narrow along its edge to begin with, and
+    // spreading out along it from the corner as it pours.
+    readonly property real narrow: corner !== "" ? 0.12 : 0.42
 
     function mix(a, b, t) {
         return a + (b - a) * t;
@@ -114,7 +116,7 @@ Item {
             easing.overshoot: Theme.liquidOvershoot
         }
         SequentialAnimation {
-            PauseAnimation { duration: Theme.durationLiquidIn * 0.12 }
+            PauseAnimation { duration: root.corner !== "" ? 0 : Theme.durationLiquidIn * 0.12 }
             NumberAnimation {
                 target: root
                 property: "spread"

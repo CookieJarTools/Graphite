@@ -18,6 +18,9 @@ Singleton {
 
     property bool launcherOpen: false
     property bool paletteOpen: false // Alt+Space: the launcher, compact
+    // Where along the taskbar its launcher button is, on each screen (the launcher pours out of
+    // the bar there: Launcher.qml).
+    property var launcherAlong: ({})
     property bool settingsOpen: false
     property bool zoneEditorOpen: false
     property bool locked: false // the lock screen (LockScreen.qml)

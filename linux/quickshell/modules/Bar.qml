@@ -285,12 +285,25 @@ Scope {
                 columnSpacing: Theme.space1
 
                 BarButton {
+                    id: launcherButton
                     implicitWidth: Theme.barButton
                     implicitHeight: Theme.barButton
                     glyph: "view-app-grid-symbolic"
                     label: "Launcher"
                     active: ShellState.launcherOpen
                     onClicked: ShellState.toggleLauncher()
+
+                    // Where it is along the bar, for the launcher to pour out of it.
+                    function tell() {
+                        const centre = launcherButton.mapToItem(null, width / 2, height / 2);
+                        const along = Object.assign({}, ShellState.launcherAlong);
+                        along[scope.screenName] = pill.vertical ? centre.y : centre.x;
+                        ShellState.launcherAlong = along;
+                    }
+                    Connections {
+                        target: ShellState
+                        function onLauncherOpenChanged() { if (ShellState.launcherOpen) launcherButton.tell(); }
+                    }
                 }
 
                 // The dividers: 1 x 24 px hairlines.

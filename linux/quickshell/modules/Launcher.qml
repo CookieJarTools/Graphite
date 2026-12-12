@@ -1,6 +1,8 @@
-// The launcher (the Super key) and the compact search (Alt+Space): LauncherView in a 560 px
-// panel 190 px from the top, over a dimmed screen, on the screen with the focused window. It
-// drops in from 8 px above, growing from 98%; Escape or a click outside closes it.
+// The launcher (the Super key) and the compact search (Alt+Space), on the screen with the
+// focused window, over a dimmed screen. The launcher is liquid poured out of the taskbar at its
+// launcher button (Liquid.qml), and leaves the taskbar uncovered so it can still be used; the
+// compact search is a 560 px panel 190 px from the top that drops in from 8 px above, growing
+// from 98%. Escape or a click outside closes them.
 import QtQuick
 import QtQuick.Effects
 import Quickshell
@@ -20,12 +22,20 @@ PanelWindow {
         const screens = Array.from(Quickshell.screens);
         return screens.find(candidate => focused && candidate.name === focused.name) || screens[0];
     }
-    visible: open || card.opacity > 0
+    readonly property bool poured: open && !palette
+    visible: open || card.opacity > 0 || pool.shown
     anchors {
         top: true
         bottom: true
         left: true
         right: true
+    }
+    // Clear of the taskbar, so it stays in reach.
+    margins {
+        bottom: Theme.barEdge === "bottom" ? Theme.barTop : 0
+        top: Theme.barEdge === "top" ? Theme.barTop : 0
+        left: Theme.barEdge === "left" ? Theme.barTop : 0
+        right: Theme.barEdge === "right" ? Theme.barTop : 0
     }
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
@@ -33,8 +43,14 @@ PanelWindow {
     WlrLayershell.namespace: "graphite-launcher"
     WlrLayershell.keyboardFocus: open && ShellState.menu === null ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
-    onOpenChanged: if (open) view.reset()
-    onPaletteChanged: if (open) view.reset()
+    onOpenChanged: if (open) { view.reset(); poolView.reset(); }
+    onPaletteChanged: if (open) { view.reset(); poolView.reset(); }
+
+    // A window coming forward (one clicked on the taskbar, say) puts the launcher away.
+    Connections {
+        target: Hyprland
+        function onActiveToplevelChanged() { if (root.open) ShellState.closeLaunchers(); }
+    }
 
     Rectangle {
         anchors.fill: parent
@@ -72,22 +88,54 @@ PanelWindow {
         border.color: Theme.border
         border.width: 1
         clip: true
-        opacity: root.open ? 1 : 0
-        scale: root.open ? 1 : Theme.grow(0.98)
+        readonly property bool up: root.open && root.palette
+        visible: opacity > 0
+        opacity: up ? 1 : 0
+        scale: up ? 1 : Theme.grow(0.98)
         transform: Translate {
             id: drop
-            y: root.open ? 0 : -Theme.rise
-            Behavior on y { NumberAnimation { duration: root.open ? Theme.durationLauncherIn : Theme.durationFast; easing.type: Easing.BezierSpline; easing.bezierCurve: root.open ? Theme.easeOut : Theme.easeIn } }
+            y: card.up ? 0 : -Theme.rise
+            Behavior on y { NumberAnimation { duration: card.up ? Theme.durationLauncherIn : Theme.durationFast; easing.type: Easing.BezierSpline; easing.bezierCurve: card.up ? Theme.easeOut : Theme.easeIn } }
         }
-        Behavior on opacity { NumberAnimation { duration: root.open ? Theme.durationLauncherIn : Theme.durationFast; easing.type: Easing.BezierSpline; easing.bezierCurve: root.open ? Theme.easeOut : Theme.easeIn } }
-        Behavior on scale { NumberAnimation { duration: root.open ? Theme.durationLauncherIn : Theme.durationFast; easing.type: Easing.BezierSpline; easing.bezierCurve: root.open ? Theme.easeOut : Theme.easeIn } }
+        Behavior on opacity { NumberAnimation { duration: card.up ? Theme.durationLauncherIn : Theme.durationFast; easing.type: Easing.BezierSpline; easing.bezierCurve: card.up ? Theme.easeOut : Theme.easeIn } }
+        Behavior on scale { NumberAnimation { duration: card.up ? Theme.durationLauncherIn : Theme.durationFast; easing.type: Easing.BezierSpline; easing.bezierCurve: card.up ? Theme.easeOut : Theme.easeIn } }
 
         MouseArea { anchors.fill: parent } // clicks on the card stay on it
 
         LauncherView {
             id: view
             anchors.fill: parent
-            mode: root.palette ? "palette" : "launcher"
+            mode: "palette"
+            onDone: ShellState.closeLaunchers()
+        }
+    }
+
+    // The launcher: poured out of the taskbar at its button, joined to it.
+    Liquid {
+        id: pool
+
+        readonly property real along: {
+            const at = ShellState.launcherAlong[root.screen ? root.screen.name : ""];
+            return at !== undefined ? at : (Theme.barVertical ? root.height : root.width) / 2;
+        }
+        // How far it is along its edge, kept clear of the screen's ends (its fillets need room).
+        function place(length, room) {
+            return Math.max(Theme.liquidFillet + Theme.space2, Math.min(along - length / 2, room - length - Theme.liquidFillet - Theme.space2));
+        }
+
+        edge: Theme.barEdge
+        open: root.poured
+        width: Math.min(Theme.launcherWidth, root.width - Theme.space4 * 2)
+        height: Math.min(640, root.height - Theme.space10)
+        x: Theme.barVertical ? (Theme.barEdge === "right" ? root.width - width : 0) : place(width, root.width)
+        y: Theme.barVertical ? place(height, root.height) : (Theme.barEdge === "bottom" ? root.height - height : 0)
+
+        MouseArea { anchors.fill: parent } // clicks on it stay on it
+
+        LauncherView {
+            id: poolView
+            anchors.fill: parent
+            mode: "launcher"
             onDone: ShellState.closeLaunchers()
         }
     }
