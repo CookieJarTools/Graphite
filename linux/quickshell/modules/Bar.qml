@@ -168,7 +168,9 @@ Scope {
         WlrLayershell.namespace: "graphite-bar"
         WlrLayershell.layer: WlrLayer.Top
         // Only the bar itself takes the pointer; the strip around it shows the backdrop.
-        mask: Region { item: pill }
+        // Attached and drained away, nothing of it takes the pointer.
+        mask: Region { item: Theme.barFloating || scope.shown ? pill : noInput }
+        Item { id: noInput }
 
         // Its shadow falls towards its edge, and goes while something pours out of it (over
         // the join it drew a line).
@@ -176,7 +178,7 @@ Scope {
             anchors.fill: pill
             readonly property bool pouring: quickPanel.visible || calendarPanel.visible || trayPanel.visible || popoverPanel.visible
                 || tagPanel.visible || ShellState.barMenuShown === scope.screenName || genie.busy
-            opacity: pill.opacity * (pouring ? 0 : 1)
+            opacity: Theme.barFloating ? pill.opacity * (pouring ? 0 : 1) : 0
             Behavior on opacity { NumberAnimation { duration: Theme.durationFast } }
             offset.x: Theme.barEdge === "left" ? -16 : Theme.barEdge === "right" ? 16 : 0
             offset.y: Theme.barEdge === "top" ? -16 : Theme.barEdge === "bottom" ? 16 : 0
@@ -184,6 +186,23 @@ Scope {
             spread: -8
             radius: Theme.radiusBar
             color: Qt.rgba(0, 0, 0, Theme.dark ? 0.5 : 0.18)
+        }
+
+        // Attached to the edge (not floating), the bar is liquid welling up out of the edge of the
+        // screen, joined to it by fillets at its ends (Liquid.qml): it pours out narrow and
+        // spreads along the edge, and drains back into it to hide. The pill above it holds the
+        // buttons and takes the pointer.
+        Liquid {
+            id: edgeLiquid
+            visible: !Theme.barFloating
+            x: pill.x
+            y: pill.y
+            width: pill.width
+            height: pill.height
+            edge: Theme.barEdge
+            radius: Theme.radiusBar
+            shadow: false
+            open: !Theme.barFloating && scope.shown
         }
 
         // Hiding: 84 px off its edge and faded out; back the same way. The pill itself moves
@@ -202,7 +221,8 @@ Scope {
                 : Theme.barAlign === "end" ? room - length - endGap
                 : (room - length) / 2
             // Across: the inset from its edge, and off the edge while hidden.
-            readonly property real away: scope.shown ? 0 : Theme.move(84)
+            // (Attached, it doesn't move: it pours out of the edge and drains back into it.)
+            readonly property real away: scope.shown || !Theme.barFloating ? 0 : Theme.move(84)
             readonly property real across: edge === "bottom" || edge === "right"
                 ? (vertical ? parent.width : parent.height) - Theme.taskbarHeight - Theme.barInset + away
                 : Theme.barInset - away
@@ -219,7 +239,7 @@ Scope {
                 enabled: !pill.vertical && !Theme.reducedMotion
                 NumberAnimation { duration: scope.shown ? Theme.durationLiquidIn : Theme.durationBarMove; easing.type: scope.shown ? Easing.OutBack : Easing.InBack; easing.overshoot: 1.2 }
             }
-            opacity: scope.shown ? 1 : 0
+            opacity: scope.shown || !Theme.barFloating ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: Theme.durationBarFade; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
             width: vertical ? Theme.taskbarHeight : length
             height: vertical ? length : Theme.taskbarHeight
@@ -237,7 +257,7 @@ Scope {
             topRightRadius: edge === "top" || edge === "right" ? outer : Theme.radiusBar
             bottomLeftRadius: edge === "bottom" || edge === "left" ? outer : Theme.radiusBar
             bottomRightRadius: edge === "bottom" || edge === "right" ? outer : Theme.radiusBar
-            color: Theme.liquid
+            color: Theme.barFloating ? Theme.liquid : "transparent"
 
             HoverHandler {
                 id: pillHover
@@ -257,6 +277,8 @@ Scope {
             // Across the bar, or down it on a side.
             GridLayout {
                 id: row
+                // Attached, it shows as the liquid fills.
+                opacity: Theme.barFloating || Theme.reducedMotion ? 1 : Math.max(0, Math.min(1, (Math.min(edgeLiquid.pour, edgeLiquid.spread) - 0.5) / 0.4))
                 anchors.centerIn: parent
                 flow: pill.vertical ? GridLayout.TopToBottom : GridLayout.LeftToRight
                 rowSpacing: Theme.space1

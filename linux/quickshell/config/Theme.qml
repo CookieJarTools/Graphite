@@ -117,6 +117,9 @@ Singleton {
     // made of (Liquid.qml). Solid, so where two pieces meet they read as one, with no seam.
     readonly property color liquid: dark ? "#161618" : "#f3f3f5"
     readonly property color liquidSheen: dark ? "#0dffffff" : "#b3ffffff"
+    // A card held in the liquid (a notification): a shade lighter, with a fine light border.
+    readonly property color liquidCard: dark ? "#1e1e21" : "#ffffff"
+    readonly property color liquidBorder: dark ? "#1fffffff" : "#14000000"
     readonly property real liquidFillet: 16
 
     // A surface over blur: see-through by `alpha` while blur is on, solid when it's off.

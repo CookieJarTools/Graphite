@@ -281,10 +281,10 @@ ColumnLayout {
 
         CpRow {
             label: "Float off the edge"
-            hint: "Off, it's attached to the edge of the screen"
+            hint: "Off, it wells up out of the edge of the screen"
             ToggleSwitch {
-                on: page.values.taskbar.attached !== true
-                onToggled: ShellSettings.setTaskbar("attached", page.values.taskbar.attached !== true)
+                on: page.values.taskbar.floating === true
+                onToggled: ShellSettings.setTaskbar("floating", page.values.taskbar.floating !== true)
             }
         }
 

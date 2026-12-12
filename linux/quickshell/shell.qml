@@ -54,7 +54,7 @@ ShellRoot {
     Binding { target: Theme; property: "barEdge"; value: ["bottom", "top", "left", "right"].includes(root.taskbarLook.position) ? root.taskbarLook.position : "bottom" }
     Binding { target: Theme; property: "barAlign"; value: ["start", "center", "end"].includes(root.taskbarLook.alignment) ? root.taskbarLook.alignment : "center" }
     Binding { target: Theme; property: "barScale"; value: ({ small: 0.82, large: 1.18 })[root.taskbarLook.size] || 1 }
-    Binding { target: Theme; property: "barFloating"; value: root.taskbarLook.attached !== true }
+    Binding { target: Theme; property: "barFloating"; value: root.taskbarLook.floating === true }
     onDarkChanged: Desktop.applyLook(dark)
     // The apps take the accent too.
     Connections {

@@ -37,24 +37,24 @@ Item {
     Accessible.role: Accessible.Notification
     Accessible.name: notification ? (notification.summary + ". " + notification.body) : ""
 
-    // The top one hangs from the screen's top edge, poured out of it; the rest are drops that
-    // fall in below it. Leaving, it's drawn back in, then the stack closes up.
-    property bool attached: false
-    Component.onCompleted: {
-        if (fresh) {
-            card.open = true;
-            return;
-        }
-        card.pour = 1;
-        card.spread = 1;
-        card.open = true;
+    // Arriving, it drips in from above and settles; leaving, it fades, then the stack (and the
+    // liquid holding it, Toasts.qml) closes up.
+    Component.onCompleted: if (fresh) arrive.start()
+
+    ParallelAnimation {
+        id: arrive
+        NumberAnimation { target: card; property: "opacity"; from: 0; to: 1; duration: Theme.durationLiquidIn * 0.6; easing.type: Easing.OutQuad }
+        NumberAnimation { target: drop; property: "y"; from: -Theme.move(14); to: 0; duration: Theme.durationLiquidIn; easing.type: Easing.OutBack; easing.overshoot: Theme.liquidOvershoot }
+        NumberAnimation { target: card; property: "scale"; from: Theme.grow(0.96); to: 1; duration: Theme.durationLiquidIn; easing.type: Easing.OutBack; easing.overshoot: Theme.liquidOvershoot }
     }
 
     property bool dismissing: false
     SequentialAnimation {
         id: leave
-        ScriptAction { script: card.open = false }
-        PauseAnimation { duration: Theme.durationLiquidOut }
+        ParallelAnimation {
+            NumberAnimation { target: card; property: "opacity"; to: 0; duration: Theme.durationLiquidOut; easing.type: Easing.InQuad }
+            NumberAnimation { target: card; property: "scale"; to: Theme.grow(0.96); duration: Theme.durationLiquidOut; easing.type: Easing.InBack }
+        }
         NumberAnimation { target: root; property: "collapse"; to: 0; duration: Theme.durationToastOut * 0.45; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut }
         ScriptAction {
             script: {
@@ -88,16 +88,19 @@ Item {
         onFinished: if (root.remaining <= 0.001) root.goAway(false)
     }
 
-    Liquid {
+    // A card in the liquid: a shade lighter, with a fine light border.
+    Rectangle {
         id: card
 
         width: parent.width
         implicitHeight: lines.implicitHeight + Theme.space3 * 2
         height: implicitHeight
-        radius: Theme.radiusMd
-        edge: root.attached ? "top" : ""
-        originY: 0
-        open: false
+        radius: Theme.radiusCard
+        color: Theme.liquidCard
+        border.color: Theme.liquidBorder
+        border.width: 1
+        clip: true
+        transform: Translate { id: drop }
 
         MouseArea {
             id: mouse

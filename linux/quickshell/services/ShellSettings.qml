@@ -4,7 +4,7 @@ pragma Singleton
 //   taskbar   { combine, separate, items, showLabels, alwaysAutoHide, autoHideWhenMaximised,
 //               tags, tagged }  (taskbar-model.js and window-tags.js describe these), and its
 //               place: position (bottom, top, left, right), alignment (start, center, end),
-//               size (small, medium, large), attached (to the edge, not floating)
+//               size (small, medium, large), floating (off the edge; attached to it otherwise)
 //   clock     { twelveHour, seconds, hideDate } (Clocks.qml)
 //   pinned    the launcher's Pinned apps (desktop entry ids)
 //   labels    { entryId: "Dev" | "Media" | "Games" | "Social" | "System" }
