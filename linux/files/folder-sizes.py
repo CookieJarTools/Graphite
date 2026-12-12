@@ -2,20 +2,37 @@
 # space everything in them takes, where Files itself shows only how many items a folder holds;
 # a drive (one connected, or the links in the Drives place: drives.sh) shows the space left on
 # it, with a bar.
-# A folder is measured on a thread of its own (two at a time, so a hard drive isn't swamped),
+# A folder is measured off Files' own thread, by two measurers (so a hard drive isn't swamped),
 # showing "Calculating..." meanwhile, and Files is told to ask again once its size is known (it
 # would otherwise wait for each folder before the next); the answer is kept for a few minutes,
 # or until the folder changes. apps/register.sh links this into
 # ~/.local/share/nautilus-python/extensions and makes it the list view's Size column; it needs
 # Arch's nautilus-python.
 import os
+import queue
 import threading
 import time
 
 from gi.repository import GLib, GObject, Nautilus
 
 KEPT_FOR = 300  # seconds an answer is trusted
-measuring = threading.Semaphore(2)
+# Two folders measured at a time; the rest wait in the queue, not on threads of their own (one
+# each piled up into thousands in a big folder on a slow drive).
+waiting = queue.Queue()
+
+
+def measurer():
+    while True:
+        work = waiting.get()
+        try:
+            work()
+        except Exception:  # one folder failing never stops the measuring
+            pass
+
+
+for _ in range(2):
+    threading.Thread(target=measurer, daemon=True, name="graphite-size").start()
+
 answers = {}  # path: (seconds, folder's mtime, bytes)
 measured = set()  # paths being measured now
 lock = threading.Lock()
@@ -97,8 +114,7 @@ class FolderSizes(GObject.GObject, Nautilus.ColumnProvider, Nautilus.InfoProvide
             measured.add(path)
 
         def work():
-            with measuring:
-                size = measure(path)
+            size = measure(path)
             with lock:
                 answers[path] = (time.monotonic(), stat.st_mtime, size)
                 measured.discard(path)
@@ -108,5 +124,5 @@ class FolderSizes(GObject.GObject, Nautilus.ColumnProvider, Nautilus.InfoProvide
             file.invalidate_extension_info()
             return False
 
-        threading.Thread(target=work, daemon=True).start()
+        waiting.put(work)
         return Nautilus.OperationResult.COMPLETE

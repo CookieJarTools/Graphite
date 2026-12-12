@@ -19,24 +19,33 @@ const colour = (name, scheme) => {
   return typeof token.value === 'string' ? token.value : token.value[scheme];
 };
 
-// Vesper, as config/Theme.qml has it.
+// The shell's dark look (the Music player's greys), as config/Theme.qml has it, with the
+// graphite accent (no colour) that apply.sh replaces with the one chosen.
 const vesper = {
-  sidebar: '#0b0c0e',
-  window: '#0f1012',
-  panel: '#131417',
-  raised: '#16171b',
-  ink: '#edeef0',
-  inkMuted: '#a0a3ab',
-  accent: '#6e79f2',
-  accentFill: '#5b63e6',
-  accentText: '#9aa2ff',
-  onAccent: '#ffffff',
-  success: '#6fd3a4',
-  warning: '#edb96b',
-  danger: '#f08a8a',
-  border: 'rgba(255, 255, 255, 0.09)',
-  divider: 'rgba(255, 255, 255, 0.07)',
-  card: 'rgba(255, 255, 255, 0.03)',
+  sidebar: '#38383a',
+  window: '#2a2a2c',
+  panel: '#333335',
+  raised: '#3a3a3c',
+  ink: '#f4f4f5',
+  inkMuted: '#bdbdc1',
+  accent: '#d8d8dc',
+  accentFill: '#e5e5e7',
+  accentText: '#f4f4f5',
+  onAccent: '#1f1f21',
+  success: '#7fd8ab',
+  warning: '#f0c070',
+  danger: '#ff8f87',
+  border: 'rgba(255, 255, 255, 0.14)',
+  divider: 'rgba(0, 0, 0, 0.25)',
+  card: 'rgba(255, 255, 255, 0.05)',
+};
+
+// The gradients' ends, as Theme.qml's sidebarTop/Bottom and paneTop/Bottom.
+const gradients = {
+  sidebarTop: '#4a4a4c',
+  sidebarBottom: '#2c2c2e',
+  paneTop: '#3b3b3d',
+  paneBottom: '#1f1f21',
 };
 
 // libadwaita's names -> Vesper's colours. The red, green and amber fills are darker than the
@@ -176,6 +185,29 @@ function variablesCss(scheme) {
 :root {
 ${lines.join('\n')}
 }
+${scheme === 'dark' ? panesCss() : ''}`;
+}
+
+// The shell's windows draw their sidebars and panes as soft gradients, lighter at the top
+// (Surface.qml); libadwaita's split views (Files, Settings-style apps) get the same, with the
+// header bars and Files' lists see-through over them.
+function panesCss() {
+  const g = gradients;
+  return `
+/* The panes as the shell's: soft gradients, lighter at the top. */
+.sidebar-pane { background-image: linear-gradient(to bottom, ${g.sidebarTop}, ${g.sidebarBottom}); }
+.content-pane { background-image: linear-gradient(to bottom, ${g.paneTop}, ${g.paneBottom}); }
+.sidebar-pane headerbar, .content-pane headerbar,
+.sidebar-pane .navigation-sidebar, .sidebar-pane toolbarview > .bottom-bar,
+.content-pane .nautilus-list-view, .content-pane .nautilus-grid-view,
+.content-pane .nautilus-list-view columnview, .content-pane .nautilus-list-view columnview > listview,
+.content-pane .nautilus-list-view columnview > header, .content-pane .nautilus-grid-view gridview,
+.content-pane .nautilus-network-view, .content-pane .nautilus-network-view listview {
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+}
+.sidebar-pane { box-shadow: inset -1px 0 ${vesper.divider}; }
 `;
 }
 

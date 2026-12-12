@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
 # Gives apps the desktop's look: GTK 4 (libadwaita: Files and most apps) and GTK 3 take its
 # colours (graphite-dark.css or graphite-light.css, from gen-gtk-theme.js, with the accent
-# chosen in the shell over them), the dark or light scheme, Inter, and the cursor theme, also
-# set in Hyprland; kitty takes Vesper (linux/kitty/vesper.conf) with the same accent. The
-# shell runs this at start and whenever its theme or accent changes (services/Desktop.qml):
+# chosen in the shell over them), the dark or light scheme, Inter, the icons for files and
+# folders, and the cursor theme, also set in Hyprland; kitty takes Vesper
+# (linux/kitty/vesper.conf) with the same accent. The shell runs this at start and whenever its theme or accent changes (services/Desktop.qml):
 #
 #   apply.sh dark|light [accent-fill accent-text on-accent selection]
 #
 # The accent's fill (filled buttons), its text colour (links, focus), the words on the fill,
-# and the terminal's selection colour; without them, Vesper's indigo.
+# and the terminal's selection colour; without them, graphite (no colour).
 scheme="${1:-dark}"
-fill="${2:-#5b63e6}"
-text="${3:-#9aa2ff}"
-on_fill="${4:-#ffffff}"
-selection="${5:-#262a52}"
+fill="${2:-#e5e5e7}"
+text="${3:-#f4f4f5}"
+on_fill="${4:-#1f1f21}"
+selection="${5:-#3a3a3e}"
 here="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
 cursor="capitaine-cursors-light"
 cursor_size=24
@@ -60,6 +60,11 @@ url_color            $text
 selection_background $selection
 active_border_color  $fill
 EOF
+# With bash as the login shell, kitty starts it with Graphite's rc (kitty/bashrc: "Kitty" as
+# the title, and the greeting), which then reads ~/.bashrc as usual.
+if [ "$(basename "${SHELL:-}")" = bash ]; then
+    printf 'shell bash --rcfile %s\n' "$(readlink -f "$here/../kitty/bashrc")" >> "$HOME/.config/kitty/graphite.conf"
+fi
 if [ ! -e "$HOME/.config/kitty/kitty.conf" ]; then
     cat > "$HOME/.config/kitty/kitty.conf" <<'EOF'
 # kitty's settings. Graphite's look comes first (graphite.conf, which Graphite rewrites when
@@ -89,6 +94,11 @@ if command -v gsettings >/dev/null; then
     gsettings set $interface font-hinting slight
     gsettings set $interface font-rgba-order rgb
     gsettings set $interface cursor-theme "$cursor"
+    # Files and folders in the shell's look (../icons/Graphite, from gen-file-icons.py), over
+    # Adwaita for everything else.
+    mkdir -p "$HOME/.local/share/icons"
+    ln -sfn "$here/../icons/Graphite" "$HOME/.local/share/icons/Graphite"
+    gsettings set $interface icon-theme Graphite
     gsettings set $interface cursor-size "$cursor_size"
 fi
 

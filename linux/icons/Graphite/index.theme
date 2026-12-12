@@ -1,0 +1,19 @@
+[Icon Theme]
+Name=Graphite
+Comment=Files and folders in Graphite's look, over Adwaita (scripts/gen-file-icons.py)
+Inherits=Adwaita,hicolor
+Directories=scalable/places,scalable/mimetypes
+
+[scalable/places]
+Context=Places
+Size=64
+MinSize=8
+MaxSize=512
+Type=Scalable
+
+[scalable/mimetypes]
+Context=MimeTypes
+Size=64
+MinSize=8
+MaxSize=512
+Type=Scalable

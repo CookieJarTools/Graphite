@@ -93,6 +93,13 @@ command -v update-desktop-database >/dev/null && update-desktop-database "$appli
 extensions="${XDG_DATA_HOME:-$HOME/.local/share}/nautilus-python/extensions"
 mkdir -p "$extensions"
 ln -sfn "$here/../files/folder-sizes.py" "$extensions/graphite-folder-sizes.py"
+# "Convert to" in its right-click menu: songs, videos and pictures to another format
+# (../files/convert.py, which runs ../files/convert-files.py with ffmpeg).
+ln -sfn "$here/../files/convert.py" "$extensions/graphite-convert.py"
+# A New Tab button in its toolbar (../files/new-tab.py).
+ln -sfn "$here/../files/new-tab.py" "$extensions/graphite-new-tab.py"
+# "Add to favourites" in its right-click menu, for the launcher's Favourites (../files/favourites.py).
+ln -sfn "$here/../files/favourites.py" "$extensions/graphite-favourites.py"
 # Its menus stay open whichever app started it (../files/nautilus).
 mkdir -p "$HOME/.local/bin"
 ln -sfn "$here/../files/nautilus" "$HOME/.local/bin/nautilus"

@@ -31,11 +31,20 @@ for app in claude-desktop:claude-desktop code:code chromium:chromium google-chro
         echo "--password-store=gnome-libsecret" >> "$flags"
 done
 
+# Files is the file picker: when an app asks for a file to open or a place to save (Flathub
+# apps, browsers, Electron apps, and GTK apps told to in hyprland.lua), Files opens to pick it.
+# Nautilus answers the portal's FileChooser itself (as GNOME's portal asks it to);
+# files/nautilus.portal makes it a portal of its own, so no GNOME portal is needed. GTK's own
+# picker stands in should Files not answer.
+mkdir -p "$HOME/.local/share/xdg-desktop-portal/portals"
+command -v nautilus >/dev/null &&
+    ln -sfn "$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)/files/nautilus.portal" "$HOME/.local/share/xdg-desktop-portal/portals/nautilus.portal"
 portals="$HOME/.config/xdg-desktop-portal/hyprland-portals.conf"
 if [ ! -f "$portals" ]; then
     mkdir -p "$(dirname "$portals")"
-    printf '[preferred]\ndefault=hyprland;gtk\norg.freedesktop.impl.portal.Settings=gtk\norg.freedesktop.impl.portal.FileChooser=gtk\n' > "$portals"
+    printf '[preferred]\ndefault=hyprland;gtk\norg.freedesktop.impl.portal.Settings=gtk\norg.freedesktop.impl.portal.FileChooser=nautilus;gtk\n' > "$portals"
 fi
+sed -i 's/^org.freedesktop.impl.portal.FileChooser=gtk$/org.freedesktop.impl.portal.FileChooser=nautilus;gtk/' "$portals"
 
 # One document portal only. A second D-Bus session (dbus-run-session, as tests start) would
 # start its own on the same folder, $XDG_RUNTIME_DIR/doc, unmounting the session's as it
