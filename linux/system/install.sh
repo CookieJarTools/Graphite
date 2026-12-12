@@ -79,3 +79,8 @@ if command -v ufw >/dev/null; then
     sed -i 's/^ENABLED=no/ENABLED=yes/' /etc/ufw/ufw.conf
     systemctl enable ufw.service 2>/dev/null || true
 fi
+
+# pacman in colour, with its progress bars drawn as a little Pac-Man eating dots (for
+# yay and paru too, which read the same file). Arch leaves both off.
+sed -i -e 's/^#Color$/Color/' /etc/pacman.conf
+grep -q '^ILoveCandy' /etc/pacman.conf || sed -i '/^Color$/a ILoveCandy' /etc/pacman.conf

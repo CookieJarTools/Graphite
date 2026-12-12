@@ -1,0 +1,42 @@
+# Graphite's terminal shell: bash as usual (/etc/bash.bashrc and ~/.bashrc), then the window
+# kept titled "Kitty" rather than the folder it's in, and Graphite's greeting (greeting.sh).
+# kitty starts bash with this file (the "shell" line linux/gtk/apply.sh writes to
+# ~/.config/kitty/graphite.conf when bash is the login shell); kitty's own shell integration
+# still runs, with its titles turned off (vesper.conf, shell_integration no-title).
+
+[ -f "$HOME/.bashrc" ] && source "$HOME/.bashrc"
+
+# Arch's /etc/bash.bashrc titles the window user@host:folder at every prompt; drop that and
+# put "Kitty" back instead (after ssh or an editor has changed it too).
+_graphite_title=()
+for _graphite_cmd in "${PROMPT_COMMAND[@]}"; do
+    case "$_graphite_cmd" in *'\033]0;'*|*'\033_'*) ;; *) _graphite_title+=("$_graphite_cmd") ;; esac
+done
+PROMPT_COMMAND=("${_graphite_title[@]}" 'printf "\033]0;Kitty\007"')
+unset _graphite_title _graphite_cmd
+
+# Colour, in the palette's 16 colours (vesper.conf; blue is the accent). The prompt: you and
+# the machine faint, the folder in the accent, and the chevron red after a command fails.
+# Only in place of Arch's plain default, so a prompt of one's own in ~/.bashrc stays.
+if [ "$PS1" = '[\u@\h \W]\$ ' ]; then
+    _graphite_status() { _graphite_last=$?; }
+    PROMPT_COMMAND=(_graphite_status "${PROMPT_COMMAND[@]}")
+    PS1='\[\e[90m\]\u@\h \[\e[34m\]\W \[\e[$(( _graphite_last ? 31 : 37 ))m\]❯\[\e[0m\] '
+fi
+# Files by kind in ls (folders in the accent, programs green, links cyan, archives red), and
+# colour in grep's matches (amber), diff, ip and man pages (headings in the accent, arguments
+# cyan; the pager keeps colours with -R).
+eval "$(dircolors -b)"
+export GREP_COLORS='mt=01;33:fn=34:ln=90:se=90'
+alias ls='ls --color=auto' grep='grep --color=auto' diff='diff --color=auto' ip='ip -color=auto'
+export LESS="${LESS:--R}"
+export MANROFFOPT='-P -c'
+export LESS_TERMCAP_md=$'\e[1;34m' LESS_TERMCAP_me=$'\e[0m'
+export LESS_TERMCAP_us=$'\e[4;36m' LESS_TERMCAP_ue=$'\e[0m'
+export LESS_TERMCAP_so=$'\e[30;43m' LESS_TERMCAP_se=$'\e[0m'
+
+# Once per window: nested shells (bash inside it) and kitty's ssh-ed shells don't repeat it.
+if [ -z "$GRAPHITE_GREETED" ]; then
+    export GRAPHITE_GREETED=1
+    bash "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/greeting.sh"
+fi
