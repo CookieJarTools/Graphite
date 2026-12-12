@@ -30,7 +30,12 @@ BarPanel {
     readonly property real centreX: bar && bar.previewRef !== "" ? bar.previewX : lastX
     onCentreXChanged: if (bar && bar.previewRef !== "") lastX = bar.previewX
     along: centreX
+    slides: true
     contentWidth: heldWidth
+    Behavior on heldWidth {
+        enabled: root.liquid.settled && !Theme.reducedMotion
+        NumberAnimation { duration: Theme.durationLiquidIn * 0.7; easing.type: Easing.OutBack; easing.overshoot: 1.2 }
+    }
     contentHeight: heldHeight
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.namespace: "graphite-panel"

@@ -17,6 +17,10 @@ PanelWindow {
     property real endInset: -1
     property real contentWidth: 300
     property real contentHeight: 100
+    // Spanning the whole bar, the liquid slides along it to a new `along` rather than the
+    // window jumping there: on a spring, stretched by how far it still has to go, so it drags
+    // like something thick (the window previews, moving from app to app).
+    property bool slides: false
     readonly property alias liquid: card
     default property alias content: card.content
 
@@ -35,8 +39,29 @@ PanelWindow {
     visible: open || card.shown
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
-    implicitWidth: Math.ceil(vertical ? contentWidth : contentWidth + fillet * 2)
-    implicitHeight: Math.ceil(vertical ? contentHeight + fillet * 2 : contentHeight)
+    implicitWidth: Math.ceil(vertical ? contentWidth : slides ? room : contentWidth + fillet * 2)
+    implicitHeight: Math.ceil(vertical ? (slides ? room : contentHeight + fillet * 2) : contentHeight)
+    // Spanning the bar, only the liquid takes the pointer.
+    property Region slideMask: Region { item: card }
+    mask: slides ? slideMask : null
+
+    // The sliding liquid's centre along the bar; it jumps there while nothing is showing.
+    property real slideAt: along
+    property bool jump: false
+    onAlongChanged: {
+        jump = !card.shown;
+        slideAt = along;
+        jump = false;
+    }
+    Behavior on slideAt {
+        id: slideSpring
+        enabled: panel.slides && !panel.jump && !Theme.reducedMotion
+        SpringAnimation { spring: 3.2; damping: 0.32; epsilon: 0.25 }
+    }
+    property real slideLag: 0
+    onSlideAtChanged: slideLag = Math.min(Theme.space4 * 4, Math.abs(along - slideAt) * 0.35)
+    readonly property real cardSize: (vertical ? contentHeight : contentWidth) + (slides ? slideLag : 0)
+    readonly property real slideStart: Math.max(fillet + Theme.space2, Math.min(slideAt - cardSize / 2, room - cardSize - fillet - Theme.space2))
 
     anchors {
         bottom: edge === "bottom" || (vertical && fromEnd)
@@ -46,8 +71,8 @@ PanelWindow {
     }
     margins {
         bottom: edge === "bottom" ? Theme.barTop : vertical && fromEnd ? endInset : 0
-        top: edge === "top" ? Theme.barTop : vertical && !fromEnd ? start : 0
-        left: edge === "left" ? Theme.barTop : !vertical && !fromEnd ? start : 0
+        top: edge === "top" ? Theme.barTop : vertical && !fromEnd && !slides ? start : 0
+        left: edge === "left" ? Theme.barTop : !vertical && !fromEnd && !slides ? start : 0
         right: edge === "right" ? Theme.barTop : !vertical && fromEnd ? endInset : 0
     }
 
@@ -55,9 +80,9 @@ PanelWindow {
         id: card
         edge: panel.edge
         open: panel.open
-        x: panel.vertical ? (panel.edge === "right" ? panel.width - width : 0) : panel.fillet
-        y: panel.vertical ? panel.fillet : (panel.edge === "bottom" ? panel.height - height : 0)
-        width: panel.contentWidth
-        height: panel.contentHeight
+        x: panel.vertical ? (panel.edge === "right" ? panel.width - width : 0) : panel.slides ? panel.slideStart : panel.fillet
+        y: panel.vertical ? (panel.slides ? panel.slideStart : panel.fillet) : (panel.edge === "bottom" ? panel.height - height : 0)
+        width: panel.vertical ? panel.contentWidth : panel.cardSize
+        height: panel.vertical ? panel.cardSize : panel.contentHeight
     }
 }
