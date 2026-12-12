@@ -22,6 +22,10 @@ Item {
     property real radius: Theme.radiusLg
     property color colour: Theme.liquid
     property bool shadow: true
+    // Set to "left" or "right" with a "top" or "bottom" edge, it fills that corner of the
+    // screen: attached to the side as well, it spreads out of the corner, and its second
+    // fillet runs along the side instead.
+    property string corner: ""
     // Where a drop ("" edge) lands from, in this item's coordinates.
     property real originX: width / 2
     property real originY: height / 2
@@ -52,6 +56,8 @@ Item {
         : height * mix(0.18, 1, Math.max(0, pour))
     readonly property real bodyX: edge === "left" ? 0
         : edge === "right" ? width - bodyWidth
+        : vertical && corner === "right" ? width - bodyWidth
+        : vertical && corner === "left" ? 0
         : vertical ? (width - bodyWidth) / 2
         : mix(originX - bodyWidth / 2, (width - bodyWidth) / 2, Math.min(1, spread))
     readonly property real bodyY: edge === "top" ? 0
@@ -168,10 +174,10 @@ Item {
         height: root.bodyHeight
         color: root.colour
         // Square where it joins what it pours from.
-        topLeftRadius: root.edge === "top" || root.edge === "left" ? 0 : root.bodyRadius
-        topRightRadius: root.edge === "top" || root.edge === "right" ? 0 : root.bodyRadius
-        bottomLeftRadius: root.edge === "bottom" || root.edge === "left" ? 0 : root.bodyRadius
-        bottomRightRadius: root.edge === "bottom" || root.edge === "right" ? 0 : root.bodyRadius
+        topLeftRadius: root.edge === "top" || root.edge === "left" || root.corner === "left" ? 0 : root.bodyRadius
+        topRightRadius: root.edge === "top" || root.edge === "right" || root.corner === "right" ? 0 : root.bodyRadius
+        bottomLeftRadius: root.edge === "bottom" || root.edge === "left" || root.corner === "left" ? 0 : root.bodyRadius
+        bottomRightRadius: root.edge === "bottom" || root.edge === "right" || root.corner === "right" ? 0 : root.bodyRadius
 
         // A soft light along the side away from the source.
         Rectangle {
@@ -186,7 +192,7 @@ Item {
 
     // The fillets: where the body meets its source, the liquid curves out to it.
     Fillet {
-        visible: root.filletSize > 0.5
+        visible: root.filletSize > 0.5 && root.corner !== "left"
         size: root.filletSize
         // Before the body's first side along the edge.
         x: root.vertical ? root.bodyX - size : root.edge === "left" ? 0 : root.width - size
@@ -197,13 +203,25 @@ Item {
     }
 
     Fillet {
-        visible: root.filletSize > 0.5
+        visible: root.filletSize > 0.5 && root.corner !== "right"
         size: root.filletSize
         x: root.vertical ? root.bodyX + root.bodyWidth : root.edge === "left" ? 0 : root.width - size
         y: root.vertical ? (root.edge === "bottom" ? root.height - size : 0) : root.bodyY + root.bodyHeight
         flipX: root.vertical || root.edge === "right"
         flipY: root.edge === "top" || root.horizontal
         turned: root.horizontal
+    }
+
+    // In a corner, the fillet along the side: below (or above) the body, against the screen's
+    // side.
+    Fillet {
+        visible: root.filletSize > 0.5 && root.vertical && root.corner !== ""
+        size: root.filletSize
+        x: root.corner === "right" ? root.width - size : 0
+        y: root.edge === "top" ? root.bodyY + root.bodyHeight : root.bodyY - size
+        flipX: root.corner === "right"
+        flipY: root.edge === "top"
+        turned: true
     }
 
     component Fillet: Shape {

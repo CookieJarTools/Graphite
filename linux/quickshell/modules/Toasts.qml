@@ -37,7 +37,7 @@ PanelWindow {
     readonly property real fillet: Theme.liquidFillet
     // Hanging from the top edge; under a taskbar along the top it's a drop of its own.
     readonly property bool hanging: Theme.barEdge !== "top"
-    implicitWidth: Theme.toastWidth + pad * 2 + fillet * 2 + Theme.space2
+    implicitWidth: Theme.toastWidth + pad * 2 + fillet * 2
     implicitHeight: Math.min(screen ? screen.height - Theme.barTop : 900, 900)
     color: "transparent"
     WlrLayershell.layer: WlrLayer.Overlay
@@ -48,10 +48,12 @@ PanelWindow {
 
     Liquid {
         id: pool
-        x: root.fillet
+        // Hanging, it fills the top-right corner: flush with the top and the right side.
+        x: root.hanging ? root.width - width : root.fillet
         y: root.hanging ? 0 : Theme.space2
         width: Theme.toastWidth + root.pad * 2
         edge: root.hanging ? "top" : ""
+        corner: root.hanging ? "right" : ""
         originX: width
         originY: 0
         radius: Theme.radiusLg
