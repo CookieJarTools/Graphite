@@ -28,10 +28,12 @@ BarPanel {
     contentWidth: panelWidth
     // Settling to a new height (a page of quick settings, say) with the liquid's weight.
     contentHeight: shownHeight
+    // Room for it at its tallest, so the window isn't resized as it grows and shrinks.
+    depth: screen ? (vertical ? screen.width * 0.6 : screen.height - Theme.barTop - Theme.space4) : -1
     property real shownHeight: column.implicitHeight + 14 * 2
     Behavior on shownHeight {
-        enabled: frame.liquid.settled
-        NumberAnimation { duration: Theme.durationLiquidIn * 0.7; easing.type: Easing.OutBack; easing.overshoot: 1.1 }
+        enabled: frame.liquid.settled && !Theme.reducedMotion
+        SpringAnimation { spring: 2.6; damping: 0.34; epsilon: 0.25 }
     }
 
     WlrLayershell.layer: WlrLayer.Top
@@ -52,7 +54,11 @@ BarPanel {
 
         ColumnLayout {
             id: column
-            anchors.fill: parent
+            // Its own height, from the top, so the liquid uncovers or covers it as it settles
+            // rather than squeezing it.
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
             anchors.margins: 14
             spacing: Theme.space3
         }

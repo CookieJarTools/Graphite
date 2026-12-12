@@ -22,6 +22,11 @@ PanelWindow {
     // window jumping there: on a spring, stretched by how far it still has to go, so it drags
     // like something thick (the window previews, moving from app to app).
     property bool slides: false
+    // Set, the window keeps this depth out from the bar whatever the liquid's size, and only
+    // the liquid inside grows and shrinks: a window resized on every frame as its contents
+    // came and went stuttered (the calendar, as notifications arrive).
+    property real depth: -1
+    readonly property bool fixedDepth: depth > 0
     readonly property alias liquid: card
     default property alias content: card.content
 
@@ -40,11 +45,11 @@ PanelWindow {
     visible: open || card.shown
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
-    implicitWidth: Math.ceil(vertical ? contentWidth : slides ? room : contentWidth + fillet * 2)
-    implicitHeight: Math.ceil(vertical ? (slides ? room : contentHeight + fillet * 2) : contentHeight)
-    // Spanning the bar, only the liquid takes the pointer.
+    implicitWidth: Math.ceil(vertical ? (fixedDepth ? Math.max(depth, contentWidth) : contentWidth) : slides ? room : contentWidth + fillet * 2)
+    implicitHeight: Math.ceil(vertical ? (slides ? room : contentHeight + fillet * 2) : fixedDepth ? Math.max(depth, contentHeight) : contentHeight)
+    // Spanning the bar, or deeper than the liquid, only the liquid takes the pointer.
     property Region slideMask: Region { item: card }
-    mask: slides ? slideMask : null
+    mask: slides || fixedDepth ? slideMask : null
 
     // The sliding liquid's centre along the bar; it jumps there while nothing is showing.
     property real slideAt: along
