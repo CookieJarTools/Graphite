@@ -47,7 +47,7 @@ Scope {
         running: true
         onTriggered: if (!pillHover.hovered && !edgeMouse.containsMouse) scope.revealed = false
     }
-    readonly property bool inUse: ShellState.launcherOpen || (ShellState.barBusy && (ShellState.panelScreen === screenName || (ShellState.popover && ShellState.popover.screen === screenName)
+    readonly property bool inUse: ShellState.launcherOpen || ShellState.launcherShown || (ShellState.barBusy && (ShellState.panelScreen === screenName || (ShellState.popover && ShellState.popover.screen === screenName)
         || (ShellState.menu && ShellState.menu.screen === screenName) || (ShellState.tagPanel && ShellState.tagPanel.screen === screenName)))
         || (Menus.trayAt !== null && Menus.trayAt.screen === screenName) || previewRef !== "" || dragRef !== ""
         || genie.busy
@@ -212,8 +212,10 @@ Scope {
             readonly property real pillTo: pillFrom + (pill.vertical ? pill.height : pill.width)
             property real growFrom: Math.max(0, Math.min(pillFrom, reach.from))
             property real growTo: Math.min(pill.vertical ? bar.height : bar.width, Math.max(pillTo, reach.to))
-            Behavior on growFrom { enabled: !Theme.reducedMotion; SpringAnimation { spring: 3; damping: 0.3; epsilon: 0.25 } }
-            Behavior on growTo { enabled: !Theme.reducedMotion; SpringAnimation { spring: 3; damping: 0.3; epsilon: 0.25 } }
+            // Quick to stretch (it has to be there before what pours out of it), slow and springy
+            // to come back.
+            Behavior on growFrom { enabled: !Theme.reducedMotion; SpringAnimation { spring: 9; damping: 0.55; epsilon: 0.25 } }
+            Behavior on growTo { enabled: !Theme.reducedMotion; SpringAnimation { spring: 9; damping: 0.55; epsilon: 0.25 } }
             x: pill.vertical ? pill.x : growFrom
             y: pill.vertical ? growFrom : pill.y
             width: pill.vertical ? pill.width : growTo - growFrom

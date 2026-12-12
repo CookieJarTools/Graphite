@@ -26,6 +26,11 @@ Item {
     // screen: attached to the side as well, it spreads out of the corner, and its second
     // fillet runs along the side instead.
     property string corner: ""
+    // Attached to an edge, it wells out through a narrow neck that widens as it spreads (and
+    // narrows again as it's drawn back in), rather than coming out the full width at once
+    // (Neck.qml).
+    property bool goo: true
+    property real neckLength: 34
     // Where a drop ("" edge) lands from, in this item's coordinates.
     property real originX: width / 2
     property real originY: height / 2
@@ -49,28 +54,41 @@ Item {
         return a + (b - a) * t;
     }
 
+    function ramp(a, b, t) {
+        const x = Math.max(0, Math.min(1, (t - a) / (b - a)));
+        return x * x * (3 - 2 * x);
+    }
+
+    // How far it has settled on to its edge: 0 while it's still welling out through its neck,
+    // 1 once it's joined along its whole width.
+    readonly property bool necked: goo && edge !== "" && corner === ""
+    readonly property real settle: necked ? ramp(0.5, 1, Math.min(spread, pour)) : 1
+    readonly property real neckGap: necked ? neckLength * (1 - settle) * Math.min(1, Math.max(0, pour)) : 0
+
     // The body's rectangle now.
     readonly property real bodyWidth: vertical ? width * mix(narrow, 1, spread)
-        : horizontal ? width * Math.max(0, pour)
+        : horizontal ? Math.max(0, width * Math.max(0, pour) - neckGap)
         : width * mix(0.18, 1, spread)
-    readonly property real bodyHeight: vertical ? height * Math.max(0, pour)
+    readonly property real bodyHeight: vertical ? Math.max(0, height * Math.max(0, pour) - neckGap)
         : horizontal ? height * mix(narrow, 1, spread)
         : height * mix(0.18, 1, Math.max(0, pour))
-    readonly property real bodyX: edge === "left" ? 0
-        : edge === "right" ? width - bodyWidth
+    readonly property real bodyX: edge === "left" ? neckGap
+        : edge === "right" ? width - width * Math.max(0, pour)
         : vertical && corner === "right" ? width - bodyWidth
         : vertical && corner === "left" ? 0
         : vertical ? (width - bodyWidth) / 2
         : mix(originX - bodyWidth / 2, (width - bodyWidth) / 2, Math.min(1, spread))
-    readonly property real bodyY: edge === "top" ? 0
-        : edge === "bottom" ? height - bodyHeight
+    readonly property real bodyY: edge === "top" ? neckGap
+        : edge === "bottom" ? height - height * Math.max(0, pour)
         : horizontal ? (height - bodyHeight) / 2
         : mix(originY - bodyHeight / 2, (height - bodyHeight) / 2, Math.min(1, pour))
     // Rounder while it's still a column, to a pill's ends at most.
     readonly property real bodyRadius: Math.max(0, Math.min(radius * mix(2.2, 1, Math.min(1, spread)), bodyWidth / 2, bodyHeight / 2))
     // The fillets shrink with a body too short (or too narrow) to carry them.
     readonly property real filletSize: edge === "" ? 0
-        : Math.max(0, Math.min(fillet, (vertical ? bodyHeight : bodyWidth) * 0.7, (vertical ? bodyWidth : bodyHeight) * 0.25))
+        : ramp(0.85, 1, settle) * Math.max(0, Math.min(fillet, (vertical ? bodyHeight : bodyWidth) * 0.7, (vertical ? bodyWidth : bodyHeight) * 0.25))
+    // Its corners on the edge's side: round while it's on its neck, square once it's settled.
+    readonly property real nearRadius: bodyRadius * (1 - settle)
 
     onOpenChanged: open ? fill() : drain()
     Component.onCompleted: if (open) fill()
@@ -176,10 +194,10 @@ Item {
         height: root.bodyHeight
         color: root.colour
         // Square where it joins what it pours from.
-        topLeftRadius: root.edge === "top" || root.edge === "left" || root.corner === "left" ? 0 : root.bodyRadius
-        topRightRadius: root.edge === "top" || root.edge === "right" || root.corner === "right" ? 0 : root.bodyRadius
-        bottomLeftRadius: root.edge === "bottom" || root.edge === "left" || root.corner === "left" ? 0 : root.bodyRadius
-        bottomRightRadius: root.edge === "bottom" || root.edge === "right" || root.corner === "right" ? 0 : root.bodyRadius
+        topLeftRadius: root.corner === "left" ? 0 : root.edge === "top" || root.edge === "left" ? root.nearRadius : root.bodyRadius
+        topRightRadius: root.corner === "right" ? 0 : root.edge === "top" || root.edge === "right" ? root.nearRadius : root.bodyRadius
+        bottomLeftRadius: root.corner === "left" ? 0 : root.edge === "bottom" || root.edge === "left" ? root.nearRadius : root.bodyRadius
+        bottomRightRadius: root.corner === "right" ? 0 : root.edge === "bottom" || root.edge === "right" ? root.nearRadius : root.bodyRadius
 
         // A soft light along the top of a drop. (Not on one attached to something: along the
         // bar it drew a line where the bar and what pours out of it meet.)
@@ -191,6 +209,23 @@ Item {
             height: 1
             color: Theme.liquidSheen
         }
+    }
+
+    // Welling out: the neck between the edge and the body.
+    Neck {
+        anchors.fill: parent
+        visible: root.necked && root.shown && root.settle < 0.999 && joined
+        colour: root.colour
+        edge: root.edge
+        face: root.edge === "bottom" ? root.height : root.edge === "right" ? root.width : 0
+        centre: root.vertical ? root.bodyX + root.bodyWidth / 2 : root.bodyY + root.bodyHeight / 2
+        half: (root.vertical ? root.bodyWidth : root.bodyHeight) / 2
+        gap: root.neckGap
+        waist: root.mix(0.34, 1, root.settle)
+        flare: root.fillet * root.mix(0.6, 1, root.settle)
+        // Into the body past its round near corners' start, narrower than it is there.
+        topHalf: Math.max(waistHalf, half - root.nearRadius * 0.55)
+        into: Math.min(root.nearRadius * 0.5 + 2, (root.vertical ? root.bodyHeight : root.bodyWidth) / 2)
     }
 
     // The fillets: where the body meets its source, the liquid curves out to it.

@@ -131,6 +131,23 @@ Item {
         height: place.height
     }
 
+    // Before it touches the bar, the bar reaches out for the drop (and, coming back, holds on
+    // to it on a stretching neck until it snaps free): Neck.qml.
+    Neck {
+        anchors.fill: parent
+        readonly property var r: blob.place
+        readonly property bool toward: root.outward < 0
+        visible: joined && root.ready && root.progress > 0.04 && root.progress < root.contact
+        edge: root.edge
+        face: root.face
+        centre: root.vertical ? r.y + r.height / 2 : r.x + r.width / 2
+        half: Math.min((root.vertical ? r.height : r.width) / 2, root.dropAlong / 2)
+        gap: root.vertical ? (toward ? root.face - (r.x + r.width) : r.x - root.face) : (toward ? root.face - (r.y + r.height) : r.y - root.face)
+        snapGap: 170
+        into: Math.min(10, (root.vertical ? r.width : r.height) / 3)
+        opacity: blob.opacity
+    }
+
     // ---------- the shape ----------
 
     function mix(a, b, t) {

@@ -18,6 +18,8 @@ Singleton {
 
     property bool launcherOpen: false
     property bool paletteOpen: false // Alt+Space: the launcher, compact
+    // The launcher still showing (it pours back into the taskbar after closing).
+    property bool launcherShown: false
     // Where along the taskbar its launcher button is, on each screen (the launcher pours out of
     // the bar there: Launcher.qml).
     property var launcherAlong: ({})

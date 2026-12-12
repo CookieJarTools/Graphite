@@ -134,6 +134,13 @@ PanelWindow {
         duration: Theme.reducedMotion ? 1 : Theme.ms(460)
         easing.type: Easing.InQuad
     }
+    // The taskbar stays up until this has gone back into it.
+    Binding {
+        target: ShellState
+        property: "launcherShown"
+        value: root.flow > 0.002
+    }
+
     onPouredChanged: {
         if (poured) {
             flowIn.stop();
@@ -221,81 +228,24 @@ PanelWindow {
         return rect;
     }
 
-    // A point `out` px out from the bar's face, `at` along it.
-    function point(at, out) {
-        switch (Theme.barEdge) {
-        case "top": return Qt.point(at, face + out);
-        case "left": return Qt.point(face + out, at);
-        case "right": return Qt.point(face - out, at);
-        default: return Qt.point(at, face - out);
-        }
-    }
-
-    // The neck of liquid joining the drop to the bar: flared where it leaves the bar, waisted,
-    // and joined to the drop's near side. As the drop pulls away the waist thins, and past
-    // `snapGap` it snaps and is gone; coming back it reaches out again as the drop nears.
-    readonly property real snapGap: 150
-    readonly property var neck: {
-        const r = mainAt(flow);
-        const out = barVertical ? "x" : "y";
-        const size = barVertical ? "width" : "height";
-        const side = barVertical ? "y" : "x";
-        const span = barVertical ? "height" : "width";
-        const toward = Theme.barEdge === "bottom" || Theme.barEdge === "right";
-        // How far its near side is from the bar, and where its middle is along the bar.
-        const gap = toward ? face - (r[out] + r[size]) : r[out] - face;
-        const centre = r[side] + r[span] / 2;
-        const half = Math.min(r[span] / 2, dropSize / 2);
-        if (flow <= 0.002 || gap > snapGap || r[span] < 4) return null;
-        const s = clamp(gap / snapGap);
-        const waist = half * 0.62 * Math.pow(1 - s, 1.4);
-        if (waist < 1.2) return null;
-        const g = Math.max(gap, 0);
-        const top = Math.max(waist, half * 0.9 * (1 - s * 0.55));
-        const base = waist + 16 * (1 - s * 0.5) + g * 0.22;
-        // Into the drop a little, so the join doesn't show.
-        const into = gap + Math.min(10, r[size] / 3);
-        return {
-            start: point(centre - base, -2),
-            c1: point(centre - waist, g * 0.18),
-            c2: point(centre - waist, g * 0.82),
-            leftTop: point(centre - top, into),
-            rightTop: point(centre + top, into),
-            c3: point(centre + waist, g * 0.82),
-            c4: point(centre + waist, g * 0.18),
-            end: point(centre + base, -2)
-        };
-    }
-
-    Shape {
-        id: neckShape
+    // The neck joining the drop to the bar, until it pinches free (Neck.qml).
+    readonly property var dropNow: mainAt(flow)
+    Neck {
         anchors.fill: parent
-        visible: root.neck !== null
-        preferredRendererType: Shape.CurveRenderer
-        readonly property var n: root.neck || { start: Qt.point(0, 0), c1: Qt.point(0, 0), c2: Qt.point(0, 0), leftTop: Qt.point(0, 0), rightTop: Qt.point(0, 0), c3: Qt.point(0, 0), c4: Qt.point(0, 0), end: Qt.point(0, 0) }
-
-        ShapePath {
-            strokeWidth: -1
-            fillColor: Theme.liquid
-            startX: neckShape.n.start.x
-            startY: neckShape.n.start.y
-            PathCubic {
-                control1X: neckShape.n.c1.x; control1Y: neckShape.n.c1.y
-                control2X: neckShape.n.c2.x; control2Y: neckShape.n.c2.y
-                x: neckShape.n.leftTop.x; y: neckShape.n.leftTop.y
-            }
-            PathLine { x: neckShape.n.rightTop.x; y: neckShape.n.rightTop.y }
-            PathCubic {
-                control1X: neckShape.n.c3.x; control1Y: neckShape.n.c3.y
-                control2X: neckShape.n.c4.x; control2Y: neckShape.n.c4.y
-                x: neckShape.n.end.x; y: neckShape.n.end.y
-            }
-        }
+        readonly property var r: root.dropNow
+        readonly property bool toward: Theme.barEdge === "bottom" || Theme.barEdge === "right"
+        edge: Theme.barEdge
+        face: root.face
+        visible: joined && root.flow > 0.002
+        centre: root.barVertical ? r.y + r.height / 2 : r.x + r.width / 2
+        half: Math.min((root.barVertical ? r.height : r.width) / 2, root.dropSize / 2)
+        gap: root.barVertical ? (toward ? root.face - (r.x + r.width) : r.x - root.face) : (toward ? root.face - (r.y + r.height) : r.y - root.face)
+        into: Math.min(10, (root.barVertical ? r.width : r.height) / 3)
     }
 
     // The drop, and then the launcher's body.
     Rectangle {
-        readonly property var r: root.mainAt(root.flow)
+        readonly property var r: root.dropNow
         visible: root.flow > 0.002
         color: Theme.liquid
         x: r.x; y: r.y; width: Math.max(0, r.width); height: Math.max(0, r.height)
