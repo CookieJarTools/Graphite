@@ -1,8 +1,7 @@
 // One window going into its button on the bar or coming out of it (services/Genie.qml): the
-// bar's liquid wells up out of the bar over the button (Liquid.qml) and the window, pictured,
-// shrinks into the top of it as it fades, keeping its shape; then the liquid sinks back into
-// the bar. Coming back, the liquid wells up first and the window grows out of its top into
-// place as it sinks again. `progress` 0 is the window, 1 the top of the liquid.
+// window, pictured, melts into the bar's liquid as it gathers into a drop over its button, and
+// the drop drains into the bar (Liquid.qml). Coming back, liquid wells up out of the button,
+// lifts off and spreads into the window. `progress` 0 is the window, 1 drained into the bar.
 import QtQuick
 import QtQuick.Effects
 import Quickshell.Wayland
@@ -83,11 +82,11 @@ Item {
 
     ShaderEffectSource {
         id: shown
-        readonly property var place: root.placeAt(root.progress)
+        readonly property var place: root.pictureAt(root.progress)
 
         visible: root.ready
-        // Gone by the time it's into the liquid.
-        opacity: 1 - root.progress * root.progress
+        // Melting into the liquid as it goes.
+        opacity: 1 - root.ramp(0.08, 0.42, root.progress)
         sourceItem: picture
         hideSource: true
         smooth: true
@@ -100,34 +99,36 @@ Item {
 
     // ---------- the liquid ----------
 
-    // The bar's inner face at the button, and the column of liquid that rises from it there,
-    // away from the bar's edge (Bar.genieTarget gives both).
+    // The bar's inner face at the button (Bar.genieTarget), and which way is out from it.
     readonly property string edge: to.edge || "bottom"
     readonly property bool vertical: edge === "left" || edge === "right"
     readonly property real face: to.face !== undefined ? to.face : to.y + to.height / 2 - Theme.taskbarHeight / 2
     readonly property real iconX: to.x + to.width / 2
     readonly property real iconY: to.y + to.height / 2
-    readonly property real columnHeight: 76
-    // Out from the face, towards the middle of the screen.
     readonly property real outward: edge === "bottom" || edge === "right" ? -1 : 1
-    readonly property var tip: {
-        const reach = face + outward * columnHeight * 0.62;
-        return vertical
-            ? { x: reach - to.width / 2, y: iconY - to.height / 2, width: to.width, height: to.height }
-            : { x: iconX - to.width / 2, y: reach - to.height / 2, width: to.width, height: to.height };
-    }
 
+    // The window turns to the bar's liquid as it shrinks, gathering into a drop that hangs
+    // over its button; the drop then drains into the bar, joined to it by fillets. Coming back
+    // it's the other way round: liquid wells up out of the button, lifts off as a drop and
+    // spreads into the window.
+    readonly property real contact: 0.62
     Liquid {
-        id: column
+        id: blob
+        readonly property var place: root.blobAt(root.progress)
         z: 1
-        edge: root.edge
-        x: root.vertical ? (root.outward < 0 ? root.face - width : root.face) : root.iconX - width / 2
-        y: root.vertical ? root.iconY - height / 2 : (root.outward < 0 ? root.face - height : root.face)
-        width: root.vertical ? root.columnHeight : 46
-        height: root.vertical ? 46 : root.columnHeight
-        radius: 23
-        fillet: 12
+        visible: root.ready && root.progress > 0.04
+        // Free while it's a drop; part of the bar once it touches it.
+        edge: root.progress >= root.contact ? root.edge : ""
         shadow: false
+        fillet: 14
+        radius: Math.min(28, Math.min(width, height) / 2)
+        pour: 1
+        spread: 1
+        opacity: root.ramp(0.04, 0.3, root.progress)
+        x: place.x
+        y: place.y
+        width: place.width
+        height: place.height
     }
 
     // ---------- the shape ----------
@@ -136,22 +137,62 @@ Item {
         return a + (b - a) * t;
     }
 
-    // The window's rectangle shrunk, keeping its shape, to fit the icon, and centred on the
-    // top of the liquid.
-    readonly property var landing: {
-        const scale = Math.min(tip.width / from.width, tip.height / from.height);
-        const width = from.width * scale;
-        const height = from.height * scale;
-        return { x: tip.x + (tip.width - width) / 2, y: tip.y + (tip.height - height) / 2, width: width, height: height };
+    function clamp(t) {
+        return Math.max(0, Math.min(1, t));
     }
 
-    function placeAt(progress) {
-        return {
-            x: mix(from.x, landing.x, progress),
-            y: mix(from.y, landing.y, progress),
-            width: mix(from.width, landing.width, progress),
-            height: mix(from.height, landing.height, progress)
-        };
+    // 0 before `a`, 1 after `b`, smooth between.
+    function ramp(a, b, t) {
+        const x = clamp((t - a) / (b - a));
+        return x * x * (3 - 2 * x);
+    }
+
+    function easeInOut(t) {
+        return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    }
+
+    // The drop over the button, just touching the bar: narrow along it, deep out from it.
+    readonly property real dropAlong: 52
+    readonly property real dropDepth: 96
+    readonly property var drop: vertical
+        ? { x: outward < 0 ? face - dropDepth : face, y: iconY - dropAlong / 2, width: dropDepth, height: dropAlong }
+        : { x: iconX - dropAlong / 2, y: outward < 0 ? face - dropDepth : face, width: dropAlong, height: dropDepth }
+
+    function rectMix(a, b, t) {
+        return { x: mix(a.x, b.x, t), y: mix(a.y, b.y, t), width: mix(a.width, b.width, t), height: mix(a.height, b.height, t) };
+    }
+
+    // The liquid's rectangle: the window gathering into the drop (to `contact`), and then the
+    // drop drawn down into the bar. Along the bar it narrows sooner than it shortens, so it
+    // stretches out towards the button like something being sucked in.
+    function blobAt(progress) {
+        if (progress < contact) {
+            const t = progress / contact;
+            const along = easeInOut(clamp(t * 1.25));
+            const across = easeInOut(Math.pow(t, 1.3));
+            const a = from, b = drop;
+            return vertical
+                ? { x: mix(a.x, b.x, across), width: mix(a.width, b.width, across), y: mix(a.y, b.y, along), height: mix(a.height, b.height, along) }
+                : { x: mix(a.x, b.x, along), width: mix(a.width, b.width, along), y: mix(a.y, b.y, across), height: mix(a.height, b.height, across) };
+        }
+        const t = (progress - contact) / (1 - contact);
+        // Drained in, it's a sliver at the face, a little wider than it was (it spreads as it
+        // goes in).
+        const sunk = easeInOut(t);
+        const depth = dropDepth * (1 - sunk);
+        const along = dropAlong * (1 + 0.3 * Math.sin(Math.PI * t));
+        return vertical
+            ? { x: outward < 0 ? face - depth : face, y: iconY - along / 2, width: depth, height: along }
+            : { x: iconX - along / 2, y: outward < 0 ? face - depth : face, width: along, height: depth };
+    }
+
+    // The window's picture: its own shape, kept inside the liquid as that gathers.
+    function pictureAt(progress) {
+        const box = blobAt(Math.min(progress, contact));
+        const scale = Math.min(box.width / from.width, box.height / from.height);
+        const width = from.width * scale;
+        const height = from.height * scale;
+        return { x: box.x + (box.width - width) / 2, y: box.y + (box.height - height) / 2, width: width, height: height };
     }
 
     // ---------- the flight ----------
@@ -161,26 +202,9 @@ Item {
         target: root
         property: "progress"
         to: root.restoring ? 0 : 1
-        duration: Theme.ms(root.restoring ? 300 : 340)
-        easing.type: root.restoring ? Easing.OutCubic : Easing.InOutCubic
+        duration: Theme.ms(root.restoring ? 480 : 540)
+        easing.type: root.restoring ? Easing.OutQuad : Easing.InQuad
         onFinished: root.land()
-    }
-
-    // Coming back: the liquid wells up first, and the window comes out of it once it's mostly
-    // out, the liquid sinking back as the window grows away.
-    Timer {
-        id: delay
-        interval: Math.max(1, root.wait + Theme.durationLiquidIn * 0.4)
-        onTriggered: {
-            fly.start();
-            sink.start();
-        }
-    }
-
-    Timer {
-        id: sink
-        interval: Theme.ms(110)
-        onTriggered: column.open = false
     }
 
     // The picture is in. It's drawn first, in place, for a few frames (its texture is made on
@@ -200,14 +224,19 @@ Item {
             if (root.frames < 4) return;
             stop();
             if (root.restoring) {
-                column.open = true;
-                delay.start();
+                restoreAfter.start();
                 return;
             }
             if (!root.flight.external) Genie.hide(root.flight);
-            column.open = true;
             startAfterHide.start();
         }
+    }
+
+    // Coming back after another window's flight (`wait`).
+    Timer {
+        id: restoreAfter
+        interval: Math.max(1, root.wait)
+        onTriggered: fly.start()
     }
 
     // The window is gone from under the picture before the picture moves.
@@ -224,15 +253,13 @@ Item {
             settle.start();
             return;
         }
-        // In: the liquid sinks back into the bar with it.
         Genie.finished(flight);
-        column.open = false;
         settle.start();
     }
 
     Timer {
         id: settle
-        interval: Math.max(90, Theme.durationLiquidOut + 40)
+        interval: root.restoring ? 90 : 30
         onTriggered: {
             Genie.finished(root.flight);
             root.done();
