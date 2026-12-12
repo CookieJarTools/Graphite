@@ -66,14 +66,8 @@ PanelWindow {
     }
     property real slideLag: 0
     onSlideAtChanged: slideLag = Math.min(Theme.space4 * 4, Math.abs(along - slideAt) * 0.35)
-    // Sliding, it's kept within the bar as it is now (ShellState.barExtent), clear of its
-    // rounded ends: the bar stretches out first and the liquid follows, never hanging over.
-    readonly property var barNow: screen && slides ? ShellState.barExtent[screen.name] : undefined
-    readonly property real barLo: barNow ? barNow.from + Theme.liquidFillet + Theme.radiusBar : -Infinity
-    readonly property real barHi: barNow ? barNow.to - Theme.liquidFillet - Theme.radiusBar : Infinity
-    readonly property real freeSize: (vertical ? contentHeight : contentWidth) + (slides ? slideLag : 0)
-    readonly property real cardSize: barNow ? Math.max(0, Math.min(freeSize, barHi - barLo)) : freeSize
-    readonly property real slideStart: Math.max(barLo, Math.min(Math.max(fillet + Theme.space2, Math.min(slideAt - cardSize / 2, room - cardSize - fillet - Theme.space2)), barHi - cardSize))
+    readonly property real cardSize: (vertical ? contentHeight : contentWidth) + (slides ? slideLag : 0)
+    readonly property real slideStart: Math.max(fillet + Theme.space2, Math.min(slideAt - cardSize / 2, room - cardSize - fillet - Theme.space2))
 
     anchors {
         bottom: edge === "bottom" || (vertical && fromEnd)
@@ -91,10 +85,10 @@ PanelWindow {
     // Tells the taskbar how far along it this reaches while it shows (ShellState.barReach).
     property string reachKey: ""
     Component.onCompleted: reachKey = ShellState.newReachKey()
-    // Sliding, it also takes in where it's going, so the bar is there before it is.
-    readonly property real slideTo: Math.max(fillet + Theme.space2, Math.min(along - (vertical ? contentHeight : contentWidth) / 2, room - (vertical ? contentHeight : contentWidth) - fillet - Theme.space2))
-    readonly property real reachFrom: Math.min(vertical ? originY + card.y : originX + card.x, slides ? (vertical ? originY : originX) + slideTo : Infinity)
-    readonly property real reachTo: Math.max((vertical ? originY + card.y + card.height : originX + card.x + card.width), slides ? (vertical ? originY : originX) + slideTo + (vertical ? contentHeight : contentWidth) : -Infinity)
+    // Where its liquid is right now (as it pours, spreads and slides): the bar's ends follow it
+    // exactly.
+    readonly property real reachFrom: vertical ? originY + card.y + card.bodyY : originX + card.x + card.bodyX
+    readonly property real reachTo: reachFrom + (vertical ? card.bodyHeight : card.bodyWidth)
     function report() {
         if (card.shown && screen) ShellState.setReach(reachKey, screen.name, reachFrom, reachTo);
         else ShellState.clearReach(reachKey);

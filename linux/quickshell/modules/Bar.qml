@@ -212,17 +212,11 @@ Scope {
             readonly property real pillTo: pillFrom + (pill.vertical ? pill.height : pill.width)
             property real growFrom: Math.max(0, Math.min(pillFrom, reach.from))
             property real growTo: Math.min(pill.vertical ? bar.height : bar.width, Math.max(pillTo, reach.to))
-            // Quick to stretch (it has to be there before what pours out of it), slow and springy
-            // to come back.
-            Behavior on growFrom { enabled: !Theme.reducedMotion; SpringAnimation { spring: 9; damping: 0.55; epsilon: 0.25 } }
-            Behavior on growTo { enabled: !Theme.reducedMotion; SpringAnimation { spring: 9; damping: 0.55; epsilon: 0.25 } }
-            function tellExtent() {
-                if (Theme.barFloating) ShellState.setBarExtent(scope.screenName, -1e6, 1e6);
-                else ShellState.setBarExtent(scope.screenName, growFrom, growTo);
-            }
-            onGrowFromChanged: tellExtent()
-            onGrowToChanged: tellExtent()
-            Component.onCompleted: tellExtent()
+            // While something's poured out of it, its ends move with that, frame for frame;
+            // otherwise (its own size changing) they settle on a spring.
+            readonly property bool following: reach.from !== Infinity
+            Behavior on growFrom { enabled: !Theme.reducedMotion && !edgeLiquid.following; SpringAnimation { spring: 4; damping: 0.4; epsilon: 0.25 } }
+            Behavior on growTo { enabled: !Theme.reducedMotion && !edgeLiquid.following; SpringAnimation { spring: 4; damping: 0.4; epsilon: 0.25 } }
             x: pill.vertical ? pill.x : growFrom
             y: pill.vertical ? growFrom : pill.y
             width: pill.vertical ? pill.width : growTo - growFrom
