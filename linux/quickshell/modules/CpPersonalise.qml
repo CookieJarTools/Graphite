@@ -246,6 +246,20 @@ ColumnLayout {
     }
 
     CpSection {
+        title: "Notifications"
+
+        CpRow {
+            label: "Corner"
+            hint: "Where notifications pop up"
+            CpSegments {
+                value: page.values.notificationCorner || "top-right"
+                options: [{ value: "top-left", label: "Top left" }, { value: "top-right", label: "Top right" }, { value: "bottom-left", label: "Bottom left" }, { value: "bottom-right", label: "Bottom right" }]
+                onPicked: value => ShellSettings.set("notificationCorner", value)
+            }
+        }
+    }
+
+    CpSection {
         title: "Taskbar"
 
         CpRow {

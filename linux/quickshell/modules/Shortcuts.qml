@@ -237,6 +237,8 @@ Scope {
 
         function toggleQuiet(): void { Notifs.toggleQuiet(); }
         function setQuiet(on: bool): void { Notifs.setQuiet(on); }
+        // top-right, top-left, bottom-right or bottom-left.
+        function corner(where: string): void { ShellSettings.set("notificationCorner", where); }
     }
 
     // Wallpapers: qs -c graphite ipc call wallpaper set /path/to/file both (desktop, lock or

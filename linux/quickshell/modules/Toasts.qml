@@ -22,21 +22,32 @@ PanelWindow {
     }
     readonly property bool any: Notifs.popups.length > 0
     visible: any || pool.shown
+    // The corner chosen in the Control Panel (notificationCorner: "top-right", "top-left",
+    // "bottom-right" or "bottom-left").
+    readonly property string corner: ShellSettings.values && ShellSettings.values.notificationCorner || "top-right"
+    readonly property string endEdge: corner.indexOf("bottom") === 0 ? "bottom" : "top"
+    readonly property string sideEdge: corner.indexOf("left") > 0 ? "left" : "right"
     anchors {
-        top: true
-        right: true
+        top: endEdge === "top"
+        bottom: endEdge === "bottom"
+        left: sideEdge === "left"
+        right: sideEdge === "right"
     }
-    // Clear of the taskbar when it's along the top or down the right.
+    // Clear of the taskbar on either of its edges.
     margins {
-        top: Theme.barEdge === "top" ? Theme.barTop : 0
-        right: Theme.barEdge === "right" ? Theme.barTop : 0
+        top: Theme.barEdge === "top" && endEdge === "top" ? Theme.barTop : 0
+        bottom: Theme.barEdge === "bottom" && endEdge === "bottom" ? Theme.barTop : 0
+        left: Theme.barEdge === "left" && sideEdge === "left" ? Theme.barTop : 0
+        right: Theme.barEdge === "right" && sideEdge === "right" ? Theme.barTop : 0
     }
     exclusiveZone: 0
     // The pool: its padding round the cards, and room beside it for its fillets.
     readonly property real pad: Theme.space2
     readonly property real fillet: Theme.liquidFillet
-    // Hanging from the top edge; under a taskbar along the top it's a drop of its own.
-    readonly property bool hanging: Theme.barEdge !== "top"
+    // Hanging from the screen's top (or bottom) edge, and filling the corner when the side is
+    // free too; with the taskbar along that edge it's a drop of its own.
+    readonly property bool hanging: Theme.barEdge !== endEdge
+    readonly property bool cornered: hanging && Theme.barEdge !== sideEdge
     implicitWidth: Theme.toastWidth + pad * 2 + fillet * 2
     implicitHeight: Math.min(screen ? screen.height - Theme.barTop : 900, 900)
     color: "transparent"
@@ -48,14 +59,14 @@ PanelWindow {
 
     Liquid {
         id: pool
-        // Hanging, it fills the top-right corner: flush with the top and the right side.
-        x: root.hanging ? root.width - width : root.fillet
-        y: root.hanging ? 0 : Theme.space2
+        // In the corner, flush with both edges of the screen.
+        x: root.cornered ? (root.sideEdge === "right" ? root.width - width : 0) : root.fillet
+        y: root.endEdge === "top" ? (root.hanging ? 0 : Theme.space2) : root.height - height - (root.hanging ? 0 : Theme.space2)
         width: Theme.toastWidth + root.pad * 2
-        edge: root.hanging ? "top" : ""
-        corner: root.hanging ? "right" : ""
-        originX: width
-        originY: 0
+        edge: root.hanging ? root.endEdge : ""
+        corner: root.cornered ? root.sideEdge : ""
+        originX: root.sideEdge === "right" ? width : 0
+        originY: root.endEdge === "top" ? 0 : height
         radius: Theme.radiusLg
         open: root.any
         // Its height follows the cards with the liquid's weight; while it drains it keeps the
