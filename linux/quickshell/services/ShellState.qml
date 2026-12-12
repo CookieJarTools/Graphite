@@ -146,6 +146,13 @@ Singleton {
     // before anything is drawn: the first start of a session has no mark in the runtime folder
     // (which goes when the person signs out), so restarting the shell later skips it.
     property bool introducing: false
+    // Unlocking: Reveal.qml covers the desktop in the dark the lock screen ended on, and lifts
+    // the cover once the lock is gone, the taskbar rising in as at sign-in.
+    signal unveil()
+    function unveilDesktop() {
+        introducing = true;
+        unveil();
+    }
     FileView {
         id: revealMark
         path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/graphite-revealed"

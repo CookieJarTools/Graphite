@@ -125,11 +125,36 @@ Scope {
                     target: root
                     function onRefused(text) { view.refuse(text); }
                     function onOpened() {
+                        dimToDesktop.stop();
+                        fade.opacity = 0;
                         view.restore();
                         view.reset();
                     }
-                    function onAccepted() { view.welcome("Welcome back", () => { ShellState.locked = false; }); }
+                    // Welcomed, it fades to the dark the desktop then comes up out of
+                    // (Reveal.qml), and the lock goes under that cover.
+                    function onAccepted() { view.welcome("Welcome back", () => dimToDesktop.restart()); }
                 }
+            }
+
+            Rectangle {
+                id: fade
+                anchors.fill: parent
+                color: "#08090b" // Reveal.qml's cover
+                opacity: 0
+            }
+
+            SequentialAnimation {
+                id: dimToDesktop
+                NumberAnimation {
+                    target: fade
+                    property: "opacity"
+                    to: 1
+                    duration: Theme.ms(320)
+                    easing.type: Easing.InOutQuad
+                }
+                ScriptAction { script: ShellState.unveilDesktop() }
+                PauseAnimation { duration: 120 }
+                ScriptAction { script: ShellState.locked = false }
             }
         }
     }

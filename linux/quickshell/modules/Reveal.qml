@@ -3,6 +3,8 @@
 // colour sits over every screen while the shell draws its first frames, then fades away as the
 // taskbar rises into place and Home greets (both wait on ShellState.introducing). Only on the
 // first start of a session (ShellState decides): restarting the shell shows the desktop at once.
+// Unlocking plays it again: the lock screen fades to the same dark, and the desktop comes up
+// out of it.
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -19,10 +21,20 @@ Scope {
 
     Component.onCompleted: if (ShellState.introducing) reveal.restart()
 
+    // Unlocking (LockScreen.qml): the same, from the dark the lock screen faded to.
+    Connections {
+        target: ShellState
+        function onUnveil() {
+            root.lifting = false;
+            root.cover = 1;
+            reveal.restart();
+        }
+    }
+
     SequentialAnimation {
         id: reveal
         // The shell's first frames (the wallpaper, the taskbar, Home) are drawn under it.
-        PauseAnimation { duration: 350 }
+        PauseAnimation { duration: 400 }
         ScriptAction {
             script: {
                 root.lifting = true;
