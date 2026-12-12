@@ -111,6 +111,21 @@ PanelWindow {
     }
 
     // The launcher: poured out of the taskbar at its button, joined to it.
+    property string reachKey: ""
+    Component.onCompleted: reachKey = ShellState.newReachKey()
+    function report() {
+        if (pool.shown && screen) {
+            const from = Theme.barVertical ? margins.top + pool.y : margins.left + pool.x;
+            ShellState.setReach(reachKey, screen.name, from, from + (Theme.barVertical ? pool.height : pool.width));
+        } else ShellState.clearReach(reachKey);
+    }
+    Connections {
+        target: pool
+        function onShownChanged() { root.report(); }
+        function onXChanged() { root.report(); }
+        function onYChanged() { root.report(); }
+    }
+
     Liquid {
         id: pool
 

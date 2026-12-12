@@ -21,6 +21,31 @@ Singleton {
     // Where along the taskbar its launcher button is, on each screen (the launcher pours out of
     // the bar there: Launcher.qml).
     property var launcherAlong: ({})
+
+    // How far along the taskbar the things poured out of it reach, so its liquid can stretch out
+    // under one wider than it is: { key: { screen, from, to } } in screen pixels along the bar.
+    property var barReach: ({})
+    property int reachKeys: 0
+
+    function newReachKey() {
+        reachKeys += 1;
+        return "reach" + reachKeys;
+    }
+
+    function setReach(key, screenName, from, to) {
+        const now = barReach[key];
+        if (now && now.screen === screenName && Math.abs(now.from - from) < 0.5 && Math.abs(now.to - to) < 0.5) return;
+        const copy = Object.assign({}, barReach);
+        copy[key] = { screen: screenName, from: from, to: to };
+        barReach = copy;
+    }
+
+    function clearReach(key) {
+        if (!(key in barReach)) return;
+        const copy = Object.assign({}, barReach);
+        delete copy[key];
+        barReach = copy;
+    }
     property bool settingsOpen: false
     property bool zoneEditorOpen: false
     property bool locked: false // the lock screen (LockScreen.qml)

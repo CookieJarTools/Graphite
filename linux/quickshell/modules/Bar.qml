@@ -195,10 +195,29 @@ Scope {
         Liquid {
             id: edgeLiquid
             visible: !Theme.barFloating
-            x: pill.x
-            y: pill.y
-            width: pill.width
-            height: pill.height
+            // Stretched out (on a spring) to reach under anything poured out of it that's wider
+            // than it is, with room for that one's fillets and its own rounded end.
+            readonly property real margin: Theme.liquidFillet + Theme.radiusBar
+            readonly property var reach: {
+                let from = Infinity, to = -Infinity;
+                for (const key in ShellState.barReach) {
+                    const entry = ShellState.barReach[key];
+                    if (entry.screen !== scope.screenName) continue;
+                    from = Math.min(from, entry.from - margin);
+                    to = Math.max(to, entry.to + margin);
+                }
+                return { from: from, to: to };
+            }
+            readonly property real pillFrom: pill.vertical ? pill.y : pill.x
+            readonly property real pillTo: pillFrom + (pill.vertical ? pill.height : pill.width)
+            property real growFrom: Math.max(0, Math.min(pillFrom, reach.from))
+            property real growTo: Math.min(pill.vertical ? bar.height : bar.width, Math.max(pillTo, reach.to))
+            Behavior on growFrom { enabled: !Theme.reducedMotion; SpringAnimation { spring: 3; damping: 0.3; epsilon: 0.25 } }
+            Behavior on growTo { enabled: !Theme.reducedMotion; SpringAnimation { spring: 3; damping: 0.3; epsilon: 0.25 } }
+            x: pill.vertical ? pill.x : growFrom
+            y: pill.vertical ? growFrom : pill.y
+            width: pill.vertical ? pill.width : growTo - growFrom
+            height: pill.vertical ? growTo - growFrom : pill.height
             edge: Theme.barEdge
             radius: Theme.radiusBar
             shadow: false

@@ -8,6 +8,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import qs.config
+import qs.services
 
 PanelWindow {
     id: panel
@@ -75,6 +76,23 @@ PanelWindow {
         left: edge === "left" ? Theme.barTop : !vertical && !fromEnd && !slides ? start : 0
         right: edge === "right" ? Theme.barTop : !vertical && fromEnd ? endInset : 0
     }
+
+    // Tells the taskbar how far along it this reaches while it shows (ShellState.barReach).
+    property string reachKey: ""
+    Component.onCompleted: reachKey = ShellState.newReachKey()
+    readonly property real reachFrom: vertical ? originY + card.y : originX + card.x
+    readonly property real reachTo: reachFrom + (vertical ? card.height : card.width)
+    function report() {
+        if (card.shown && screen) ShellState.setReach(reachKey, screen.name, reachFrom, reachTo);
+        else ShellState.clearReach(reachKey);
+    }
+    onReachFromChanged: report()
+    onReachToChanged: report()
+    Connections {
+        target: card
+        function onShownChanged() { panel.report(); }
+    }
+    Component.onDestruction: ShellState.clearReach(reachKey)
 
     Liquid {
         id: card
