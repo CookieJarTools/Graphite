@@ -8,6 +8,7 @@ pragma Singleton
 //   volume       0 to 1, as the slider shows it
 //   shuffle      true or false
 //   repeat       "off", "all" (the list again from the top) or "one" (the same song again)
+//   crossfade    seconds the end of one song overlaps the start of the next; 0 for none
 // What each file is called, how long it is and its cover come from music/music.py.
 
 import QtQuick
@@ -23,12 +24,14 @@ Singleton {
     property bool playable: true
     property bool windowOpen: false
 
-    property var saved: ({ favourites: [], playlists: [], volume: 0.7, shuffle: false, repeat: "off" })
+    property var saved: ({ favourites: [], playlists: [], volume: 0.7, shuffle: false, repeat: "off", crossfade: 6 })
     readonly property var favourites: saved.favourites || []
     readonly property var playlists: saved.playlists || []
     readonly property real volume: saved.volume === undefined ? 0.7 : saved.volume
     readonly property bool shuffle: saved.shuffle === true
     readonly property string repeat: saved.repeat || "off"
+    readonly property int crossfade: saved.crossfade === undefined ? 6 : saved.crossfade
+    readonly property var crossfadeChoices: [0, 3, 6, 9, 12]
 
     // Each file looked at so far, by path: { path, title, artist, album, duration, art }.
     property var known: ({})
@@ -245,6 +248,16 @@ Singleton {
     function cycleRepeat() {
         const modes = ["off", "all", "one"];
         change(settings => { settings.repeat = modes[(modes.indexOf(root.repeat) + 1) % modes.length]; });
+    }
+
+    // Off, then a few seconds longer each press, then off again.
+    function cycleCrossfade() {
+        const at = crossfadeChoices.indexOf(crossfade);
+        setCrossfade(crossfadeChoices[(at + 1) % crossfadeChoices.length]);
+    }
+
+    function setCrossfade(seconds) {
+        change(settings => { settings.crossfade = Math.max(0, Math.min(20, Math.round(seconds))); });
     }
 
     // ---------- favourites and playlists ----------

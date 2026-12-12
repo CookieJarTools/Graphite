@@ -18,7 +18,7 @@ FloatingWindow {
     implicitWidth: 780
     implicitHeight: 600
     minimumSize: Qt.size(420, 520)
-    color: look.paneBottom
+    color: Theme.paneBottom
 
     onVisibleChanged: if (!visible) Music.windowOpen = false
 
@@ -72,16 +72,68 @@ FloatingWindow {
         if (item.Window.window) item.Window.window.startSystemMove();
     }
 
+    // Two players take turns, so the next song can start under the end of this one: `player` is
+    // the one heard as current (the controls, the clock and the waveform follow it), `outgoing`
+    // the other, silent but for the few seconds it fades out.
+    property bool onA: true
+    readonly property MediaPlayer player: onA ? deckA : deckB
+    readonly property MediaPlayer outgoing: onA ? deckB : deckA
+    // How far the crossfade has gone, 0 to 1; 1 when none is under way. Equal-power, so the
+    // middle of the overlap is as loud as either end.
+    property real blend: 1
+    readonly property real gainIn: Math.sin(blend * Math.PI / 2)
+    readonly property real gainOut: Math.cos(blend * Math.PI / 2)
+    readonly property real loudness: Math.pow(Music.volume, 3)
+    // Set while the next song is started by a crossfade rather than a press or the song ending;
+    // `fadeAsked` once one has been tried for the song playing, so it isn't asked for twice.
+    property bool fadingIn: false
+    property bool fadeAsked: false
+    property int fadeLength: 0
+
     function startCurrent() {
         Music.startPending = false;
+        fadeAsked = false;
         const url = Music.fileUrl(Music.currentPath);
-        if (player.source.toString() === url) player.setPosition(0);
-        else player.source = url;
-        player.play();
+        const deck = fadingIn ? outgoing : player;
+        if (fadingIn) {
+            fadingIn = false;
+            deck.stop();
+            onA = !onA;
+            blend = 0;
+            crossfader.duration = fadeLength;
+            crossfader.restart();
+        } else {
+            endFade();
+        }
+        if (deck.source.toString() === url) deck.setPosition(0);
+        else deck.source = url;
+        deck.play();
+    }
+
+    // A song picked, skipped to, paused or sought out of mid-fade: the old one stops at once.
+    function endFade() {
+        crossfader.stop();
+        blend = 1;
+        outgoing.stop();
+    }
+
+    // Near the end of a song, the next one starts under it, if there is one: Music.next() keeps
+    // to shuffle and repeat, and says false at the end of the list, which then ends as before.
+    function maybeCrossfade() {
+        if (fadeAsked || Music.crossfade <= 0 || !playing || player.duration <= 0) return;
+        const span = Math.min(Music.crossfade * 1000, player.duration / 3);
+        if (player.duration - player.position > span) return;
+        fadeAsked = true;
+        fadeLength = Math.max(500, player.duration - player.position);
+        fadingIn = true;
+        if (!Music.next(true)) fadingIn = false;
     }
 
     function togglePlayback() {
-        if (playing) player.pause();
+        if (playing) {
+            endFade();
+            player.pause();
+        }
         else if (Music.currentPath) player.play();
         else if (shownPaths.length) Music.play(Music.viewing, Music.pathsOf(Music.viewing).indexOf(shownPaths[0]));
     }
@@ -93,6 +145,7 @@ FloatingWindow {
     }
 
     function seekBy(seconds) {
+        endFade();
         player.setPosition(Math.max(0, Math.min(player.duration, player.position + seconds * 1000)));
     }
 
@@ -134,21 +187,38 @@ FloatingWindow {
         };
     }
 
-    MediaPlayer {
-        id: player
+    // The volume is cubed, as PipeWire's own sliders do, so the slider moves with loudness as
+    // heard rather than the signal's level (most of a linear slider's travel sounds the same).
+    // Only the current player's ending or failing moves the list on; the outgoing one just stops.
+    component Deck: MediaPlayer {
+        id: deck
+        // An inline component can't see the window's ids, so it is handed the window.
+        required property var owner
+        readonly property bool heard: owner.player === deck
         audioOutput: AudioOutput {
-            // Cubed, as PipeWire's own sliders do, so the slider moves with loudness as heard
-            // rather than the signal's level (most of a linear slider's travel sounds the same).
-            volume: Math.pow(Music.volume, 3)
+            volume: owner.loudness * (deck.heard ? owner.gainIn : owner.gainOut)
         }
+        onPositionChanged: if (heard) owner.maybeCrossfade()
         onMediaStatusChanged: {
-            if (mediaStatus === MediaPlayer.EndOfMedia && !Music.next(true)) player.stop();
+            if (heard && mediaStatus === MediaPlayer.EndOfMedia && !Music.next(true)) stop();
         }
         // A file gone or unreadable: on to the next, unless it's the only one.
         onErrorOccurred: (error, errorString) => {
+            if (!heard) return;
             console.warn("Music couldn't play", Music.currentPath + ":", errorString);
             if (Music.order.length > 1) Music.next(false);
         }
+    }
+
+    Deck { id: deckA; owner: root }
+    Deck { id: deckB; owner: root }
+
+    NumberAnimation {
+        id: crossfader
+        target: root
+        property: "blend"
+        to: 1
+        onFinished: root.outgoing.stop()
     }
 
     // For `qs -c graphite ipc call music status`.
@@ -170,189 +240,8 @@ FloatingWindow {
         Music.describeMissing(Music.pathsOf(Music.viewing));
     }
 
-    // The example's look, the same in light and dark: soft greys on a gradient, white type, and
-    // controls in see-through white.
-    QtObject {
-        id: look
-
-        readonly property color sidebarTop: "#4a4a4c"
-        readonly property color sidebarBottom: "#2c2c2e"
-        readonly property color paneTop: "#3b3b3d"
-        readonly property color paneBottom: "#1f1f21"
-        readonly property color divider: "#40000000"
-        readonly property color ink: "#f4f4f5"
-        readonly property color inkMuted: "#bdbdc1"
-        readonly property color inkFaint: "#8e8e93"
-        readonly property color control: "#24ffffff"
-        readonly property color controlHover: "#38ffffff"
-        readonly property color rowHover: "#10ffffff"
-        readonly property color rowActive: "#1effffff"
-        readonly property color track: "#5effffff"
-        readonly property color sliderTrack: "#40ffffff"
-        readonly property color sliderFill: "#cfcfd3"
-        readonly property color menu: "#3a3a3c"
-        readonly property color menuBorder: "#24ffffff"
-        readonly property color danger: "#ff8f87"
-        readonly property color dangerHover: "#1fff8f87"
-    }
-
     component Label: UiText {
-        color: look.ink
-    }
-
-    // A square icon button, as BarButton but in the player's colours.
-    component IconButton: Rectangle {
-        id: iconButton
-
-        property string glyph
-        property string label
-        property bool active: false
-        property bool round: false
-        signal clicked()
-
-        implicitWidth: 32
-        implicitHeight: 32
-        radius: round ? width / 2 : Theme.radiusRow
-        color: active || round ? (iconMouse.containsMouse ? look.controlHover : look.control) : iconMouse.containsMouse ? look.rowActive : "transparent"
-        scale: iconMouse.pressed ? Theme.grow(0.92) : 1
-        Behavior on color { ColorAnimation { duration: Theme.durationInstant; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.ease } }
-        Behavior on scale { NumberAnimation { duration: Theme.durationInstant; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.ease } }
-
-        Accessible.role: Accessible.Button
-        Accessible.name: label
-        Accessible.onPressAction: iconButton.clicked()
-
-        Glyph {
-            anchors.centerIn: parent
-            name: iconButton.glyph
-            implicitSize: iconButton.width <= 28 ? 14 : 16
-            tint: iconButton.active || iconMouse.containsMouse ? look.ink : look.inkMuted
-        }
-
-        MouseArea {
-            id: iconMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            onClicked: iconButton.clicked()
-        }
-    }
-
-    // The volume: a thick rounded track that fills up to the value (0 to 1); a drag, a click or
-    // the wheel moves it.
-    component VolumeSlider: Item {
-        id: slider
-
-        property real value: 0
-        signal moved(real value)
-
-        implicitHeight: 24
-        Accessible.role: Accessible.Slider
-
-        function setFrom(x) {
-            slider.moved(Math.max(0, Math.min(1, x / width)));
-        }
-
-        Rectangle {
-            anchors.verticalCenter: parent.verticalCenter
-            width: parent.width
-            height: sliderMouse.containsMouse || sliderMouse.pressed ? 10 : 8
-            radius: height / 2
-            color: look.sliderTrack
-            Behavior on height { NumberAnimation { duration: Theme.durationInstant } }
-
-            Rectangle {
-                width: parent.width * Math.max(0, Math.min(1, slider.value))
-                height: parent.height
-                radius: parent.radius
-                color: look.sliderFill
-            }
-        }
-
-        MouseArea {
-            id: sliderMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            onPressed: event => slider.setFrom(event.x)
-            onPositionChanged: event => { if (pressed) slider.setFrom(event.x); }
-            onWheel: event => slider.moved(Math.max(0, Math.min(1, slider.value + (event.angleDelta.y > 0 ? 0.04 : -0.04))))
-        }
-    }
-
-    // A one-line field with a greyed hint while empty; Enter sends accepted().
-    component SearchField: Rectangle {
-        id: field
-
-        property alias text: fieldInput.text
-        property string placeholder
-        signal accepted()
-
-        function focusField() {
-            fieldInput.forceActiveFocus();
-        }
-
-        implicitHeight: 32
-        radius: Theme.radiusControl
-        color: look.control
-        border.color: fieldInput.activeFocus ? look.inkFaint : "transparent"
-        border.width: 1
-
-        TextInput {
-            id: fieldInput
-            anchors.fill: parent
-            anchors.leftMargin: Theme.space3
-            anchors.rightMargin: Theme.space3
-            verticalAlignment: TextInput.AlignVCenter
-            color: look.ink
-            selectionColor: look.controlHover
-            font.family: Theme.fontSans
-            font.pixelSize: Theme.bodySize
-            clip: true
-            Keys.onReturnPressed: field.accepted()
-            Keys.onEnterPressed: field.accepted()
-
-            Label {
-                anchors.fill: parent
-                visible: fieldInput.text.length === 0
-                text: field.placeholder
-                color: look.inkFaint
-            }
-        }
-    }
-
-    component RoundButton: Rectangle {
-        id: button
-
-        property string glyph
-        property string label
-        property bool primary: false
-        signal clicked()
-
-        implicitWidth: 40
-        implicitHeight: 40
-        radius: width / 2
-        color: primary ? (buttonMouse.containsMouse ? look.controlHover : look.control)
-            : buttonMouse.containsMouse ? look.controlHover : look.control
-        scale: buttonMouse.pressed ? Theme.grow(0.92) : 1
-        Behavior on color { ColorAnimation { duration: Theme.durationInstant; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.ease } }
-        Behavior on scale { NumberAnimation { duration: Theme.durationInstant; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.ease } }
-
-        Accessible.role: Accessible.Button
-        Accessible.name: label
-        Accessible.onPressAction: button.clicked()
-
-        Glyph {
-            anchors.centerIn: parent
-            name: button.glyph
-            implicitSize: button.primary ? 22 : 18
-            tint: button.primary ? look.ink : look.ink
-        }
-
-        MouseArea {
-            id: buttonMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            onClicked: button.clicked()
-        }
+        color: Theme.ink
     }
 
     // A song's cover, or a note on a tile when it has none.
@@ -362,14 +251,14 @@ FloatingWindow {
         property string art
         property real glyphSize: 20
 
-        color: look.control
+        color: Theme.control
 
         Glyph {
             anchors.centerIn: parent
             visible: coverImage.status !== Image.Ready
             name: "audio-x-generic-symbolic"
             implicitSize: cover.glyphSize
-            tint: look.inkFaint
+            tint: Theme.inkFaint
         }
 
         Image {
@@ -420,15 +309,15 @@ FloatingWindow {
                 Layout.preferredWidth: 300
                 visible: root.sidebarShown
                 gradient: Gradient {
-                    GradientStop { position: 0; color: look.sidebarTop }
-                    GradientStop { position: 1; color: look.sidebarBottom }
+                    GradientStop { position: 0; color: Theme.sidebarTop }
+                    GradientStop { position: 1; color: Theme.sidebarBottom }
                 }
 
                 Rectangle {
                     anchors.right: parent.right
                     width: 1
                     height: parent.height
-                    color: look.divider
+                    color: Theme.divider
                 }
 
                 ColumnLayout {
@@ -442,7 +331,7 @@ FloatingWindow {
                         Layout.topMargin: Theme.space3
                         spacing: Theme.space1
 
-                        IconButton {
+                        BarButton {
                             glyph: Music.viewing === "library" ? "go-previous-symbolic" : "system-search-symbolic"
                             label: Music.viewing === "library" ? "Back to the list" : "Search"
                             active: root.searching
@@ -485,12 +374,12 @@ FloatingWindow {
                                 Layout.fillWidth: true
                                 horizontalAlignment: Text.AlignHCenter
                                 text: root.listSummary
-                                color: look.inkFaint
+                                color: Theme.inkFaint
                                 font.pixelSize: Theme.hintSize
                             }
                         }
 
-                        IconButton {
+                        BarButton {
                             glyph: "view-list-bullet-symbolic"
                             label: "Favourites and playlists"
                             active: Music.viewing === "library"
@@ -502,7 +391,7 @@ FloatingWindow {
                         }
                     }
 
-                    SearchField {
+                    FieldBox {
                         id: searchField
                         Layout.fillWidth: true
                         Layout.leftMargin: Theme.space3
@@ -516,7 +405,7 @@ FloatingWindow {
                     Rectangle {
                         Layout.fillWidth: true
                         implicitHeight: 1
-                        color: look.divider
+                        color: Theme.divider
                     }
 
                     // ---- songs ----
@@ -553,7 +442,7 @@ FloatingWindow {
                                 anchors.leftMargin: Theme.space2
                                 anchors.rightMargin: Theme.space2
                                 radius: Theme.radiusCard
-                                color: songRow.current ? look.rowActive : songHover.hovered ? look.rowHover : "transparent"
+                                color: songRow.current ? Theme.activeRow : songHover.hovered ? Theme.hoverRow : "transparent"
                             }
 
                             RowLayout {
@@ -577,14 +466,14 @@ FloatingWindow {
                                     Label {
                                         Layout.fillWidth: true
                                         text: songRow.track.title
-                                        color: songRow.current ? look.ink : look.ink
+                                        color: songRow.current ? Theme.ink : Theme.ink
                                         font.weight: Theme.headingWeight
                                     }
 
                                     Label {
                                         Layout.fillWidth: true
                                         text: songRow.track.artist || songRow.track.album || root.clock(songRow.track.duration)
-                                        color: look.inkMuted
+                                        color: Theme.inkMuted
                                         font.pixelSize: Theme.hintSize
                                     }
                                 }
@@ -593,17 +482,17 @@ FloatingWindow {
                                     visible: Music.isFavourite(songRow.modelData) && !songHover.hovered
                                     name: "starred-symbolic"
                                     implicitSize: 14
-                                    tint: look.inkFaint
+                                    tint: Theme.inkFaint
                                 }
 
                                 Glyph {
                                     visible: songRow.current && !songHover.hovered
                                     name: root.playing ? "audio-volume-high-symbolic" : "media-playback-pause-symbolic"
                                     implicitSize: 16
-                                    tint: look.ink
+                                    tint: Theme.ink
                                 }
 
-                                IconButton {
+                                BarButton {
                                     visible: songHover.hovered
                                     implicitWidth: 28
                                     implicitHeight: 28
@@ -632,7 +521,7 @@ FloatingWindow {
                             horizontalAlignment: Text.AlignHCenter
                             wrapMode: Text.WordWrap
                             elide: Text.ElideNone
-                            color: look.inkMuted
+                            color: Theme.inkMuted
                             text: root.query ? "Nothing here matches \"" + searchField.text.trim() + "\"."
                                 : Music.viewing === "favourites" ? "No favourites yet. Press the heart while a song plays to keep it here."
                                 : Music.viewing === "folder" ? "No audio files in this folder."
@@ -672,7 +561,7 @@ FloatingWindow {
                                 anchors.leftMargin: Theme.space2
                                 anchors.rightMargin: Theme.space2
                                 radius: Theme.radiusCard
-                                color: listHover.hovered ? look.rowHover : "transparent"
+                                color: listHover.hovered ? Theme.hoverRow : "transparent"
                             }
 
                             MouseArea {
@@ -695,13 +584,13 @@ FloatingWindow {
                                     Layout.preferredWidth: 40
                                     Layout.preferredHeight: 40
                                     radius: Theme.radiusRow
-                                    color: listRow.modelData === "favourites" ? look.control : look.control
+                                    color: listRow.modelData === "favourites" ? Theme.control : Theme.control
 
                                     Glyph {
                                         anchors.centerIn: parent
                                         name: listRow.modelData === "favourites" ? "starred-symbolic" : listRow.modelData === "folder" ? "folder-symbolic" : "view-list-bullet-symbolic"
                                         implicitSize: 18
-                                        tint: listRow.modelData === "favourites" ? look.ink : look.inkMuted
+                                        tint: listRow.modelData === "favourites" ? Theme.ink : Theme.inkMuted
                                     }
                                 }
 
@@ -719,12 +608,12 @@ FloatingWindow {
                                     Label {
                                         Layout.fillWidth: true
                                         text: listRow.paths.length + (listRow.paths.length === 1 ? " song" : " songs") + (Music.queueSource === listRow.modelData && Music.currentPath ? ", playing" : "")
-                                        color: look.inkMuted
+                                        color: Theme.inkMuted
                                         font.pixelSize: Theme.hintSize
                                     }
                                 }
 
-                                SearchField {
+                                FieldBox {
                                     id: renameField
                                     Layout.fillWidth: true
                                     implicitHeight: 32
@@ -740,7 +629,7 @@ FloatingWindow {
                                     }
                                 }
 
-                                IconButton {
+                                BarButton {
                                     visible: listRow.isPlaylist && listHover.hovered && !listRow.editing
                                     implicitWidth: 28
                                     implicitHeight: 28
@@ -760,7 +649,7 @@ FloatingWindow {
                                 anchors.leftMargin: Theme.space2
                                 anchors.rightMargin: Theme.space2
                                 radius: Theme.radiusCard
-                                color: newMouse.containsMouse ? look.rowHover : "transparent"
+                                color: newMouse.containsMouse ? Theme.hoverRow : "transparent"
                             }
 
                             RowLayout {
@@ -774,21 +663,21 @@ FloatingWindow {
                                     Layout.preferredHeight: 40
                                     radius: Theme.radiusRow
                                     color: "transparent"
-                                    border.color: look.control
+                                    border.color: Theme.control
                                     border.width: 1
 
                                     Glyph {
                                         anchors.centerIn: parent
                                         name: "list-add-symbolic"
                                         implicitSize: 18
-                                        tint: look.inkMuted
+                                        tint: Theme.inkMuted
                                     }
                                 }
 
                                 Label {
                                     Layout.fillWidth: true
                                     text: "New playlist"
-                                    color: look.inkMuted
+                                    color: Theme.inkMuted
                                 }
                             }
 
@@ -809,8 +698,8 @@ FloatingWindow {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 gradient: Gradient {
-                    GradientStop { position: 0; color: look.paneTop }
-                    GradientStop { position: 1; color: look.paneBottom }
+                    GradientStop { position: 0; color: Theme.paneTop }
+                    GradientStop { position: 1; color: Theme.paneBottom }
                 }
 
                 // The window has no title bar (hyprland.lua): its top moves it.
@@ -825,7 +714,7 @@ FloatingWindow {
                     }
                 }
 
-                IconButton {
+                BarButton {
                     anchors.top: parent.top
                     anchors.right: parent.right
                     anchors.margins: Theme.space3
@@ -893,7 +782,7 @@ FloatingWindow {
                                     width: (waveform.width - (waveform.barCount - 1) * 2) / waveform.barCount
                                     height: Math.max(3, waveform.height * modelData)
                                     radius: width / 2
-                                    color: (index + 0.5) / waveform.barCount <= waveform.progress ? look.ink : look.track
+                                    color: (index + 0.5) / waveform.barCount <= waveform.progress ? Theme.ink : Theme.tint(Theme.ink, 0.37)
                                     Behavior on height { NumberAnimation { duration: Theme.durationBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                                 }
                             }
@@ -907,6 +796,7 @@ FloatingWindow {
                             onPressed: event => root.scrubbing = fraction(event.x)
                             onPositionChanged: event => { if (pressed) root.scrubbing = fraction(event.x); }
                             onReleased: {
+                                root.endFade();
                                 player.setPosition(root.scrubbing * player.duration);
                                 root.scrubbing = -1;
                             }
@@ -920,7 +810,7 @@ FloatingWindow {
 
                         Label {
                             text: root.clock(root.scrubbing >= 0 ? root.scrubbing * root.length : root.elapsed)
-                            color: look.inkMuted
+                            color: Theme.inkMuted
                             font.pixelSize: Theme.hintSize
                             font.features: { "tnum": 1 }
                         }
@@ -929,7 +819,7 @@ FloatingWindow {
 
                         Label {
                             text: "-" + root.clock(root.length - (root.scrubbing >= 0 ? root.scrubbing * root.length : root.elapsed))
-                            color: look.inkMuted
+                            color: Theme.inkMuted
                             font.pixelSize: Theme.hintSize
                             font.features: { "tnum": 1 }
                         }
@@ -949,7 +839,7 @@ FloatingWindow {
                         Layout.topMargin: Theme.space1
                         horizontalAlignment: Text.AlignHCenter
                         text: Music.current ? Music.current.artist || "Unknown artist" : "Open an audio file, or pick a song from the list"
-                        color: look.inkMuted
+                        color: Theme.inkMuted
                         font.pixelSize: Theme.labelSize
                     }
 
@@ -959,7 +849,7 @@ FloatingWindow {
                         horizontalAlignment: Text.AlignHCenter
                         visible: text !== ""
                         text: Music.current ? Music.current.album : ""
-                        color: look.inkFaint
+                        color: Theme.inkFaint
                         font.pixelSize: Theme.hintSize
                     }
 
@@ -997,10 +887,10 @@ FloatingWindow {
 
                         Glyph {
                             name: "audio-volume-low-symbolic"
-                            tint: look.inkMuted
+                            tint: Theme.inkMuted
                         }
 
-                        VolumeSlider {
+                        SliderBar {
                             Layout.fillWidth: true
                             value: Music.volume
                             onMoved: value => Music.setVolume(value)
@@ -1008,7 +898,7 @@ FloatingWindow {
 
                         Glyph {
                             name: "audio-volume-high-symbolic"
-                            tint: look.inkMuted
+                            tint: Theme.inkMuted
                         }
                     }
 
@@ -1017,14 +907,14 @@ FloatingWindow {
                         Layout.topMargin: Theme.space4
                         spacing: Theme.space1
 
-                        IconButton {
+                        BarButton {
                             glyph: "sidebar-show-symbolic"
                             label: root.sidebarShown ? "Hide the list" : "Show the list"
                             active: root.sidebarShown
                             onClicked: root.sidebarShown = !root.sidebarShown
                         }
 
-                        IconButton {
+                        BarButton {
                             glyph: "media-playlist-shuffle-symbolic"
                             label: Music.shuffle ? "Shuffle is on" : "Shuffle"
                             active: Music.shuffle
@@ -1033,7 +923,7 @@ FloatingWindow {
 
                         Item { Layout.fillWidth: true }
 
-                        IconButton {
+                        BarButton {
                             glyph: Music.isFavourite(Music.currentPath) ? "starred-symbolic" : "emblem-favorite-symbolic"
                             label: Music.isFavourite(Music.currentPath) ? "Remove from favourites" : "Add to favourites"
                             active: Music.isFavourite(Music.currentPath)
@@ -1042,7 +932,25 @@ FloatingWindow {
                             onClicked: Music.toggleFavourite(Music.currentPath)
                         }
 
-                        IconButton {
+                        BarButton {
+                            glyph: Music.crossfade > 0 ? "crossfade-symbolic" : "crossfade-off-symbolic"
+                            label: Music.crossfade > 0 ? "Crossfading " + Music.crossfade + " seconds" : "Crossfade is off"
+                            active: Music.crossfade > 0
+                            onClicked: Music.cycleCrossfade()
+
+                            // The seconds, small in the corner, as the button has no words.
+                            Label {
+                                visible: Music.crossfade > 0
+                                anchors.right: parent.right
+                                anchors.bottom: parent.bottom
+                                anchors.rightMargin: 2
+                                text: Music.crossfade
+                                font.pixelSize: 9
+                                color: Theme.inkMuted
+                            }
+                        }
+
+                        BarButton {
                             glyph: Music.repeat === "one" ? "media-playlist-repeat-song-symbolic" : "media-playlist-repeat-symbolic"
                             label: Music.repeat === "one" ? "Repeating this song" : Music.repeat === "all" ? "Repeating the list" : "Repeat"
                             active: Music.repeat !== "off"
@@ -1073,8 +981,8 @@ FloatingWindow {
                 x: root.menu ? Math.max(Theme.space2, Math.min(root.menu.x, parent.width - width - Theme.space2)) : 0
                 y: root.menu ? (root.menu.y + height > parent.height - Theme.space2 ? Math.max(Theme.space2, root.menu.y - height) : root.menu.y) : 0
                 radius: Theme.radiusCard
-                color: look.menu
-                border.color: look.menuBorder
+                color: Theme.raised
+                border.color: Theme.border
                 border.width: 1
 
                 MouseArea {
@@ -1105,21 +1013,21 @@ FloatingWindow {
                                 x: -5
                                 width: parent.width + 10
                                 height: 1
-                                color: look.divider
+                                color: Theme.divider
                             }
 
                             Rectangle {
                                 visible: !menuItem.modelData.separator
                                 anchors.fill: parent
                                 radius: Theme.radiusSm
-                                color: itemMouse.containsMouse && menuItem.usable ? (menuItem.modelData.danger ? look.dangerHover : look.controlHover) : "transparent"
+                                color: itemMouse.containsMouse && menuItem.usable ? (menuItem.modelData.danger ? Theme.tint(Theme.danger, 0.12) : Theme.controlHover) : "transparent"
 
                                 Label {
                                     anchors.fill: parent
                                     anchors.leftMargin: Theme.space2 + 2
                                     anchors.rightMargin: Theme.space2
                                     text: menuItem.modelData.text || ""
-                                    color: menuItem.modelData.danger ? look.danger : look.ink
+                                    color: menuItem.modelData.danger ? Theme.danger : Theme.ink
                                     opacity: menuItem.usable ? 1 : 0.45
                                 }
 
