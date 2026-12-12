@@ -226,6 +226,11 @@ Scope {
             open: !Theme.barFloating && scope.shown
         }
 
+        // Out (all but settled): something can pour out of it now.
+        readonly property bool barReady: scope.shown && (Theme.barFloating ? pill.opacity > 0.9 : edgeLiquid.pour >= 0.85 && edgeLiquid.settle >= 0.75)
+        onBarReadyChanged: ShellState.setBarReady(scope.screenName, barReady)
+        Component.onCompleted: ShellState.setBarReady(scope.screenName, barReady)
+
         // Hiding: 84 px off its edge and faded out; back the same way. The pill itself moves
         // (not something around it), so the input region (mask) follows it.
         Rectangle {

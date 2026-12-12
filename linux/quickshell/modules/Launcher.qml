@@ -141,11 +141,33 @@ PanelWindow {
         value: root.flow > 0.002
     }
 
+    // Out of a bar that was hidden, it waits for the bar to pour in first.
+    readonly property bool barReady: screen ? !!ShellState.barsReady[screen.name] : true
+    property bool waiting: false
+    onBarReadyChanged: if (barReady && waiting && poured) {
+        waiting = false;
+        flowOut.restart();
+    }
+    // In case the bar never says (it's turned off, say).
+    Timer {
+        interval: Theme.durationLiquidIn + 200
+        running: root.waiting
+        onTriggered: if (root.waiting && root.poured) {
+            root.waiting = false;
+            flowOut.restart();
+        }
+    }
+
     onPouredChanged: {
         if (poured) {
             flowIn.stop();
+            if (!barReady && flow < 0.01) {
+                waiting = true;
+                return;
+            }
             flowOut.restart();
         } else {
+            waiting = false;
             flowOut.stop();
             flowIn.restart();
         }

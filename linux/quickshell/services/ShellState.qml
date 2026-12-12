@@ -20,6 +20,16 @@ Singleton {
     property bool paletteOpen: false // Alt+Space: the launcher, compact
     // The launcher still showing (it pours back into the taskbar after closing).
     property bool launcherShown: false
+    // Which screens' taskbars are fully out (not hidden, not still pouring): the launcher waits
+    // for its bar before it pours out of it. { screenName: true }
+    property var barsReady: ({})
+
+    function setBarReady(screenName, ready) {
+        if (!!barsReady[screenName] === ready) return;
+        const copy = Object.assign({}, barsReady);
+        copy[screenName] = ready;
+        barsReady = copy;
+    }
     // Where along the taskbar its launcher button is, on each screen (the launcher pours out of
     // the bar there: Launcher.qml).
     property var launcherAlong: ({})
