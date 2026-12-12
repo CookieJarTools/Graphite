@@ -26,6 +26,9 @@
 #   dynamic-to-basic DISK                a Windows dynamic disk with one volume made a basic disk,
 #                                        its files kept
 #   ntfs-repair PARTITION                a Windows partition Windows left marked in use, cleared
+#   drive-hide DISK                      a whole drive hidden: Files and the shell leave it alone
+#                                        (a udev rule by its serial number, so it stays hidden)
+#   drive-show SERIAL                    a hidden drive shown again (by serial, as it may be gone)
 #   steam-prefixes                       the asker's Steam libraries on exFAT and FAT drives
 #                                        given a place for Proton's Windows set-ups that works
 #                                        (no password: 50-graphite.rules)
@@ -330,6 +333,35 @@ case "$verb" in
         findmnt -rn -S "$part" >/dev/null && { echo "Disconnect it first." >&2; exit 2; }
         needs ntfsfix ntfsprogs
         ntfsfix -d "$part" >/dev/null
+        ;;
+    drive-hide | drive-show)
+        # Hidden drives: udisks (and so Files, its sidebar and its "Unable to access" errors)
+        # ignores them, by their serial number, which follows the drive to any port. The list is
+        # this rules file, one line per drive, readable by everyone (services/Drives.qml).
+        rules=/etc/udev/rules.d/90-graphite-hidden-drives.rules
+        if [ "$verb" = drive-hide ]; then
+            disk="${1:-}"
+            [[ "$disk" =~ ^/dev/[a-z0-9]+$ ]] && [ "$(lsblk -dno TYPE "$disk" 2>/dev/null)" = disk ] || { echo "Not a drive." >&2; exit 2; }
+            not_system_drive "$disk"
+            serial="$(udevadm info --query=property --property=ID_SERIAL_SHORT --value --name="$disk")"
+            [[ "$serial" =~ ^[A-Za-z0-9._-]{4,}$ ]] || { echo "That drive has no serial number to know it by." >&2; exit 2; }
+            ! lsblk -nro MOUNTPOINTS "$disk" | grep -q . || { echo "Disconnect it first." >&2; exit 2; }
+        else
+            serial="${1:-}"
+            [[ "$serial" =~ ^[A-Za-z0-9._-]{4,}$ ]] || { echo "Not a serial number." >&2; exit 2; }
+        fi
+        kept="$( { grep -v "ID_SERIAL_SHORT}==\"$serial\"" "$rules" 2>/dev/null || true; } | grep -v '^#' || true)"
+        [ "$verb" = drive-hide ] && kept="$kept${kept:+$'\n'}ENV{ID_SERIAL_SHORT}==\"$serial\", ENV{UDISKS_IGNORE}=\"1\""
+        if [ -n "$kept" ]; then
+            printf '# Graphite: drives hidden from Files (Control Panel, Drives). Written by graphite-admin.\n%s\n' "$kept" > "$rules.new"
+            chmod 644 "$rules.new"
+            mv "$rules.new" "$rules"
+        else
+            rm -f "$rules"
+        fi
+        udevadm control --reload
+        udevadm trigger --subsystem-match=block --property-match=ID_SERIAL_SHORT="$serial" --action=change
+        udevadm settle --timeout=5 || true
         ;;
     steam-prefixes)
         # For the person asking, through pkexec from the shell (system/steam-prefixes.sh, when a

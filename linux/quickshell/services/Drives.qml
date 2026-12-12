@@ -7,6 +7,9 @@ pragma Singleton
 // Drives stay connected, as on Windows: one connected (here or in Files) is remembered and
 // connected again after a restart or when it's plugged back in, until it's disconnected here
 // (settings.json's drivesConnected, the drives' file system ids).
+// A drive can be hidden: udisks, and so Files, then leaves it alone (no sidebar entry, no
+// "Unable to access" when it won't connect), through a udev rule by its serial number
+// (graphite-admin drive-hide). It still shows here, to be shown again.
 
 import QtQuick
 import Quickshell
@@ -15,7 +18,7 @@ import Quickshell.Io
 Singleton {
     id: root
 
-    // [{ path, model, size, removable, system, dynamic, parts: [{ path, label, fs, size, used, mount, volume }] }]
+    // [{ path, model, size, serial, hidden, removable, system, dynamic, parts: [{ path, label, fs, size, used, mount, volume }] }]
     // (dynamic: a Windows dynamic disk; its parts are its volumes, none until opened)
     property var disks: []
     property bool busy: false
@@ -23,11 +26,12 @@ Singleton {
 
     function refresh() {
         reader.running = true;
+        hiddenRules.reload();
     }
 
     Process {
         id: reader
-        command: ["lsblk", "-J", "-b", "-o", "NAME,PATH,SIZE,TYPE,FSTYPE,LABEL,MOUNTPOINTS,MODEL,RM,HOTPLUG,TRAN,FSUSED,PARTTYPE,UUID"]
+        command: ["lsblk", "-J", "-b", "-o", "NAME,PATH,SIZE,TYPE,FSTYPE,LABEL,MOUNTPOINTS,MODEL,RM,HOTPLUG,TRAN,FSUSED,PARTTYPE,UUID,SERIAL"]
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
@@ -41,6 +45,48 @@ Singleton {
                 }
             }
         }
+    }
+
+    // ---------- hidden drives ----------
+
+    // Serial numbers of the drives hidden, from graphite-admin's rules file (readable by all).
+    property var hiddenSerials: []
+
+    FileView {
+        id: hiddenRules
+        path: "/etc/udev/rules.d/90-graphite-hidden-drives.rules"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: root.readHidden(text())
+        onLoadFailed: root.readHidden("")
+    }
+
+    function readHidden(text) {
+        const serials = [];
+        const pattern = /ID_SERIAL_SHORT\}=="([^"]+)"/g;
+        let found;
+        while ((found = pattern.exec(text)) !== null) serials.push(found[1]);
+        if (JSON.stringify(serials) === JSON.stringify(hiddenSerials)) return;
+        hiddenSerials = serials;
+        refresh();
+    }
+
+    function isHidden(serial) {
+        return !!serial && hiddenSerials.includes(serial);
+    }
+
+    // Its parts disconnected first (and not connected again by themselves), then hidden.
+    function hide(disk) {
+        forget(disk.parts.map(part => part.path));
+        const disconnect = disk.parts.filter(part => part.mount).map(part => `bash "$1" release ${part.path}; udisksctl unmount -b ${part.path} >/dev/null || exit 1; `).join("");
+        run(["sh", "-c", `${disconnect}${Updates.partsFirst}; pkexec /usr/local/lib/graphite/graphite-admin drive-hide "$2"`, "sh", steamPrefixes, disk.path],
+            "Hidden: Files leaves " + disk.model + " alone now");
+    }
+
+    function show(disk) {
+        run(["sh", "-c", `${Updates.partsFirst}; pkexec /usr/local/lib/graphite/graphite-admin drive-show "$1"`, "sh", disk.serial],
+            "Shown in Files again");
     }
 
     // ---------- staying connected ----------
@@ -61,6 +107,7 @@ Singleton {
         const connected = [];
         for (const device of devices) {
             const system = allMounts(device).some(point => point === "/" || point === "/boot" || point === "/home");
+            if (isHidden((device.serial || "").trim())) continue;
             for (const found of fileSystems(device)) {
                 ids[found.path] = found.uuid;
                 if (system) continue;
@@ -129,6 +176,8 @@ Singleton {
                 path: device.path,
                 model: (device.model || "").trim() || "Drive",
                 size: Number(device.size),
+                serial: (device.serial || "").trim(),
+                hidden: isHidden((device.serial || "").trim()),
                 removable: false,
                 system: false,
                 dynamic: true,
@@ -165,6 +214,8 @@ Singleton {
             path: device.path,
             model: (device.model || "").trim() || (device.tran === "usb" ? "USB drive" : "Drive"),
             size: Number(device.size),
+            serial: (device.serial || "").trim(),
+            hidden: isHidden((device.serial || "").trim()),
             removable: device.rm === true || device.rm === "1" || device.hotplug === true || device.hotplug === "1" || device.tran === "usb",
             system: everything.includes("/") || everything.includes("/boot"),
             dynamic: false,

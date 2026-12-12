@@ -2,6 +2,7 @@
 // connect or disconnect them, eject a USB stick, format a part or erase a whole drive. The
 // drive Graphite runs from is shown but can't be formatted or erased. A Windows dynamic
 // disk offers to be opened, then shows its volumes like partitions, or to become a basic disk.
+// Any other drive can be hidden from Files (and shown again), such as one kept for Windows.
 import QtQuick
 import QtQuick.Layouts
 import qs.config
@@ -51,14 +52,21 @@ ColumnLayout {
         CpSection {
             id: diskSection
             required property var modelData
-            title: modelData.model + "  ·  " + Drives.size(modelData.size) + (modelData.system ? "  ·  System drive" : "")
+            title: modelData.model + "  ·  " + Drives.size(modelData.size) + (modelData.system ? "  ·  System drive" : modelData.hidden ? "  ·  Hidden" : "")
 
             // The drive itself.
             CpRow {
                 glyph: diskSection.modelData.removable ? "drive-removable-media-symbolic" : "drive-harddisk-symbolic"
                 label: diskSection.modelData.dynamic ? "Windows dynamic disk"
                     : diskSection.modelData.parts.length === 0 ? "Empty drive" : diskSection.modelData.parts.length === 1 ? "1 partition" : diskSection.modelData.parts.length + " partitions"
-                hint: diskSection.modelData.path
+                hint: diskSection.modelData.hidden ? diskSection.modelData.path + "  ·  Hidden from Files, and not connected by itself" : diskSection.modelData.path
+
+                PillButton {
+                    visible: !diskSection.modelData.system && diskSection.modelData.serial.length > 0
+                    text: diskSection.modelData.hidden ? "Show in Files" : "Hide from Files"
+                    enabled: !Drives.busy
+                    onClicked: diskSection.modelData.hidden ? Drives.show(diskSection.modelData) : Drives.hide(diskSection.modelData)
+                }
 
                 PillButton {
                     visible: diskSection.modelData.removable && !diskSection.modelData.system
