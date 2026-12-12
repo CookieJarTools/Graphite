@@ -2,6 +2,9 @@ pragma Singleton
 // The shell is the notification server (org.freedesktop.Notifications): every app's
 // notifications come here, show as pop-ups in the top-right corner (Toasts.qml) and stay
 // listed in the calendar panel until dismissed. A click on one leads to where it came from.
+// Do not disturb (`quiet`, from the bell on the taskbar, quick settings or the calendar)
+// keeps them all to the calendar, silently; only critical ones (a battery about to run out)
+// still pop up.
 
 import QtQuick
 import Quickshell
@@ -23,6 +26,18 @@ Singleton {
     readonly property real seenUntil: ShellSettings.values ? ShellSettings.values.notificationsSeen || 0 : Date.now()
     readonly property bool unseen: history.some(entry => entry.time > seenUntil)
 
+    readonly property bool quiet: !!ShellSettings.values && ShellSettings.values.doNotDisturb === true
+
+    function setQuiet(on) {
+        ShellSettings.set("doNotDisturb", on);
+        // What was up goes, quietly; it stays in the calendar.
+        if (on) popups = popups.filter(entry => entry.notification && entry.notification.urgency === NotificationUrgency.Critical);
+    }
+
+    function toggleQuiet() {
+        setQuiet(!quiet);
+    }
+
     NotificationServer {
         keepOnReload: true
         bodySupported: true
@@ -35,6 +50,11 @@ Singleton {
             notification.tracked = true;
             const entry = { notification: notification, time: Date.now() };
             root.history = [entry].concat(root.history).slice(0, root.mostKept);
+            const critical = notification.urgency === NotificationUrgency.Critical;
+            if (root.quiet && !critical) {
+                notification.closed.connect(() => root.forget(notification));
+                return;
+            }
             root.popups = [entry].concat(root.popups).slice(0, root.mostPopups);
             notification.closed.connect(() => root.forget(notification));
             // Its sound: the one it names (the freedesktop sound-name hint), none if it asks for

@@ -230,6 +230,13 @@ Scope {
     }
 
     IpcHandler {
+        target: "notifications"
+
+        function toggleQuiet(): void { Notifs.toggleQuiet(); }
+        function setQuiet(on: bool): void { Notifs.setQuiet(on); }
+    }
+
+    IpcHandler {
         target: "panel"
 
         function toggle(name: string): void { ShellState.togglePanel(name, root.focusedScreenName()); }

@@ -161,6 +161,28 @@ PanelFrame {
         }
     }
 
+    // Do not disturb, at hand where the notifications are.
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: Theme.space2
+
+        Glyph {
+            name: Notifs.quiet ? "notifications-disabled-symbolic" : "notifications-symbolic"
+            implicitSize: 16
+            tint: Theme.inkMuted
+        }
+
+        UiText {
+            Layout.fillWidth: true
+            text: "Do not disturb"
+        }
+
+        ToggleSwitch {
+            on: Notifs.quiet
+            onToggled: Notifs.toggleQuiet()
+        }
+    }
+
     UiText {
         Layout.fillWidth: true
         visible: Notifs.history.length === 0

@@ -229,7 +229,7 @@ Singleton {
             "input-keyboard", "list-add", "media-playback-pause", "media-playback-start",
             "media-playlist-repeat", "media-playlist-repeat-song", "media-playlist-shuffle",
             "media-skip-backward", "media-skip-forward", "network-wired", "network-wireless",
-            "network-wireless-signal-excellent", "night-light", "notifications", "object-select",
+            "network-wireless-signal-excellent", "night-light", "notifications", "notifications-disabled", "object-select",
             "pan-down", "pan-end", "pan-start", "pan-up", "preferences-desktop-appearance",
             "preferences-system-time", "security-high", "sidebar-show", "software-update-available", "speedometer", "starred",
             "system-lock-screen", "system-log-out", "system-reboot", "system-run", "system-search",

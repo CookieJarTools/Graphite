@@ -399,17 +399,20 @@ Scope {
                     onClicked: ShellState.togglePanel("quick", scope.screenName)
                 }
 
-                // Notifications live in the calendar panel, with the month.
+                // Notifications live in the calendar panel, with the month. A right (or middle)
+                // click turns do not disturb on and off; the bell is struck through while on.
                 BarButton {
                     implicitWidth: Theme.barButton
                     implicitHeight: Theme.barButton
-                    glyph: "notifications-symbolic"
-                    label: "Notifications"
+                    glyph: Notifs.quiet ? "notifications-disabled-symbolic" : "notifications-symbolic"
+                    label: Notifs.quiet ? "Notifications (do not disturb is on)" : "Notifications"
                     active: ShellState.panel === "calendar" && ShellState.panelScreen === scope.screenName
+                    takesRightClick: true
                     onClicked: ShellState.togglePanel("calendar", scope.screenName)
+                    onRightClicked: Notifs.toggleQuiet()
 
                     Rectangle {
-                        visible: Notifs.unseen
+                        visible: Notifs.unseen && !Notifs.quiet
                         x: parent.width / 2 + 4
                         y: 11
                         width: 7

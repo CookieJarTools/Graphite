@@ -22,6 +22,7 @@ pragma Singleton
 //   smoothText   MacType-like text: FreeType's stem darkening
 //   paletteHotkey   Alt+Space opens the compact search
 //   notificationsSeen   when the calendar was last opened (ms)
+//   doNotDisturb   notifications go straight to the calendar, without a sound (Notifs.qml)
 //   displays   { output: { mode, scale, transform, hdr, enabled } } as chosen in the Control
 //              Panel; nightLight { on, temperature }; input { sensitivity, naturalScroll,
 //              touchpadNaturalScroll, tapToClick }; keyboard (a layout, "" for the installer's)

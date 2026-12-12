@@ -12,7 +12,10 @@ Rectangle {
     property bool active: false
     property bool round: false
     property real glyphSize: width >= 40 ? 20 : width <= 24 ? 14 : 16
+    // Takes a right click too (rightClicked); off, a right click goes to what's under it.
+    property bool takesRightClick: false
     signal clicked()
+    signal rightClicked()
 
     implicitWidth: 32
     implicitHeight: 32
@@ -37,6 +40,7 @@ Rectangle {
         id: mouse
         anchors.fill: parent
         hoverEnabled: true
-        onClicked: root.clicked()
+        acceptedButtons: root.takesRightClick ? Qt.LeftButton | Qt.RightButton | Qt.MiddleButton : Qt.LeftButton
+        onClicked: event => event.button === Qt.LeftButton ? root.clicked() : root.rightClicked()
     }
 }

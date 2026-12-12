@@ -162,6 +162,16 @@ PanelFrame {
             detail: Displays.nightLight ? "Warmer colours" : "Off"
             onToggled: Displays.setNightLight(!Displays.nightLight)
         }
+
+        Tile {
+            Layout.fillWidth: true
+            Layout.columnSpan: 2
+            glyph: Notifs.quiet ? "notifications-disabled-symbolic" : "notifications-symbolic"
+            label: "Do not disturb"
+            on: Notifs.quiet
+            detail: Notifs.quiet ? "Notifications and sounds held" : "Off"
+            onToggled: Notifs.toggleQuiet()
+        }
     }
 
     RowLayout {

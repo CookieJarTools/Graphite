@@ -43,7 +43,7 @@ Singleton {
     property var lastPlayed: ({})
 
     function play(event) {
-        if (!on) return;
+        if (!on || Notifs.quiet) return; // do not disturb: no sounds either
         const now = Date.now();
         if (now - (lastPlayed[event] || 0) < 600) return;
         lastPlayed[event] = now;
