@@ -181,9 +181,10 @@ Item {
         bottomLeftRadius: root.edge === "bottom" || root.edge === "left" || root.corner === "left" ? 0 : root.bodyRadius
         bottomRightRadius: root.edge === "bottom" || root.edge === "right" || root.corner === "right" ? 0 : root.bodyRadius
 
-        // A soft light along the side away from the source.
+        // A soft light along the top of a drop. (Not on one attached to something: along the
+        // bar it drew a line where the bar and what pours out of it meet.)
         Rectangle {
-            visible: root.edge !== "top"
+            visible: root.edge === ""
             x: body.topLeftRadius
             y: 0
             width: Math.max(0, body.width - body.topLeftRadius - body.topRightRadius)
