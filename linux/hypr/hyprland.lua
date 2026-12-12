@@ -67,6 +67,8 @@ hl.env("XDG_SESSION_DESKTOP", "Hyprland")
 hl.env("XDG_SESSION_TYPE", "wayland")
 -- Electron apps (Discord, VS Code...) drawn natively on Wayland.
 hl.env("ELECTRON_OZONE_PLATFORM_HINT", "auto")
+-- GTK 3 apps ask the portal for files, so Files is their file picker too (system/session.sh).
+hl.env("GTK_USE_PORTAL", "1")
 
 -- NVIDIA on Wayland, whenever its driver is loaded (Hyprland's wiki for 0.56). GTK 4 apps use
 -- its OpenGL renderer: the Vulkan one hangs on NVIDIA and starts slower (Arch sets the same,
@@ -118,15 +120,16 @@ if keyboardFile then
     keyboardFile:close()
 end
 
--- ---------- look: Vesper (linux/quickshell/config/Theme.qml) ----------
+-- ---------- look: Graphite's grey (linux/quickshell/config/Theme.qml) ----------
 
 local edge = "0x17ffffff"          -- border: white at 9%, around every window
 local edgeFocused = "0x24ffffff"   -- a touch brighter around the window in front
-local surface = "0xff0f1012"       -- bg.window: the title bar is the window's own colour
-local surfaceRaised = "0xff16171b" -- bg.raised: the chosen tab
-local ink = "0xffedeef0"           -- text
-local inkMuted = "0xffa0a3ab"      -- text.muted: titles
-local inkFaint = "0xff8a8f98"      -- text.faint: the title bar's buttons
+local surface = "0xff2a2a2c"       -- the GTK apps' window colour (gtk/graphite-dark.css): the title bar is the window's own colour
+local surfaceRaised = "0xff3a3a3c" -- raised: the chosen tab
+local ink = "0xfff4f4f5"           -- ink
+local inkMuted = "0xffbdbdc1"      -- inkMuted: titles
+local inkFaint = "0xff8e8e93"      -- inkFaint: the title bar's buttons
+local terminalBody = "0xff252527"  -- kitty's background (kitty/vesper.conf): its title bar
 
 hl.config({
     general = {
@@ -269,6 +272,8 @@ if hl.plugin.hyprbars then
     hl.plugin.hyprbars.add_button({ bg_color = clear, fg_color = inkFaint, size = 24, icon = "✕", action = "hyprctl dispatch 'hl.dsp.window.close()'" })
     hl.plugin.hyprbars.add_button({ bg_color = clear, fg_color = inkFaint, size = 24, icon = "□", action = maximise })
     hl.plugin.hyprbars.add_button({ bg_color = clear, fg_color = inkFaint, size = 24, icon = "—", action = [[hyprctl dispatch 'hl.dsp.window.move({ workspace = "special:minimized", follow = false })']] })
+    -- Kitty's bar in its own body colour, so bar and terminal read as one surface.
+    hl.window_rule({ match = { class = "^kitty$" }, ["hyprbars:bar_color"] = terminalBody })
     -- Steam draws its own and doesn't say so.
     hl.window_rule({ match = { class = "^steam$" }, ["hyprbars:no_bar"] = true })
     -- The shell's music player draws its own close button and moves by its top (MusicWindow.qml).
@@ -308,6 +313,11 @@ if windowMode() == "floating" then
     hl.window_rule({ match = { xwayland = false }, center = true })
     hl.window_rule({ match = { xwayland = true, title = ".+", class = "negative:^Unity$" }, center = true })
 end
+
+-- Kitty asks to open maximised again if it was closed maximised (~/.cache/kitty/main.json),
+-- which filled the screen; it opens at its own size instead (kitty/vesper.conf). The title
+-- bar's button and Super + Up still maximise it.
+hl.window_rule({ match = { class = "^kitty$" }, suppress_event = "maximize" })
 
 -- Games (Steam and Proton, Minecraft): frames go out as soon as they are drawn (tearing
 -- allowed), for the least input lag.
@@ -382,6 +392,8 @@ hl.layer_rule({ match = { namespace = "graphite-(bar|panel|menu|toasts|launcher|
 -- The bar slides by itself; a reload of the shell (as an update to it brings) puts it back at
 -- once rather than fading it out and in.
 hl.layer_rule({ match = { namespace = "graphite-bar.*" }, no_anim = true })
+-- The sign-in cover (Reveal.qml) is there at once, over the desktop it then fades away from.
+hl.layer_rule({ match = { namespace = "graphite-reveal" }, no_anim = true })
 
 -- ---------- keys ----------
 

@@ -1,5 +1,5 @@
-// A button with a word on it: outlined, or filled with the accent when it is the main thing to
-// press (primary); with `danger`, its word turns red while it can be pressed (for something
+// A rounded button with a word on it: see-through white (the Music player's controls), or filled
+// with the accent when it is the main thing to press (primary); with `danger`, its word turns red while it can be pressed (for something
 // that can't be undone). `compact` is the smaller one in toasts. It presses in a little.
 import QtQuick
 import qs.config
@@ -15,11 +15,11 @@ Rectangle {
 
     implicitWidth: label.implicitWidth + (compact ? Theme.space3 : Theme.space4) * 2
     implicitHeight: compact ? 28 : 30
-    radius: compact ? Theme.radiusRow : Theme.radiusControl
+    radius: height / 2
     opacity: enabled ? 1 : 0.45
     color: primary ? (mouse.containsMouse ? Qt.lighter(Theme.accentFill, 1.08) : Theme.accentFill)
-        : mouse.containsMouse ? Theme.hoverIcon : "transparent"
-    border.color: primary ? "transparent" : danger && enabled && mouse.containsMouse ? Theme.danger : Theme.lineStrong
+        : mouse.containsMouse ? Theme.controlHover : Theme.control
+    border.color: danger && enabled && mouse.containsMouse ? Theme.danger : "transparent"
     border.width: 1
     scale: mouse.pressed ? Theme.grow(0.94) : 1
     Behavior on color { ColorAnimation { duration: Theme.durationInstant; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.ease } }

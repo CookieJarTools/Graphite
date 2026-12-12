@@ -45,6 +45,11 @@ PanelWindow {
     // is not on the bar for a moment yet; that is no reason to close.
     property bool shownOnce: false
     onStateChanged: shownOnce = false
+    onOpenChanged: if (open) arrive.restart()
+    PopIn {
+        id: arrive
+        target: card
+    }
     onItemChanged: {
         if (item) shownOnce = true;
         else if (shownOnce && state && state.screen === screenName) ShellState.popover = null;
@@ -94,6 +99,7 @@ PanelWindow {
         id: card
 
         width: parent.width
+        transformOrigin: Item.Bottom
         implicitHeight: column.implicitHeight + Theme.space2 * 2
         radius: Theme.radiusLg
         color: Theme.glass(Theme.panel, 0.94)

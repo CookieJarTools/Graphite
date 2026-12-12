@@ -28,6 +28,9 @@ Rectangle {
         : item.windows.length === 1 && item.windows[0].tabs > 1 ? item.windows[0].tabs : 0
     readonly property color tagColour: item.tag ? Taskbar.tagColour(item.tag.color) : "transparent"
 
+    // Where its icon's middle is across it: where a minimised window lands (Bar.genieTarget).
+    readonly property real iconCentre: content.x + 10
+
     implicitWidth: Math.max(Theme.barButton, content.implicitWidth + Theme.space3 * 2)
     implicitHeight: Theme.barButton
     radius: Theme.radiusCard

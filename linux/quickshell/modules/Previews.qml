@@ -35,6 +35,12 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.namespace: "graphite-panel"
 
+    onOpenChanged: if (open) arrive.restart()
+    PopIn {
+        id: arrive
+        target: frame
+    }
+
     HoverHandler {
         onHoveredChanged: {
             if (!root.bar) return;
@@ -44,7 +50,9 @@ PanelWindow {
     }
 
     Rectangle {
+        id: frame
         anchors.fill: parent
+        transformOrigin: Item.Bottom
         radius: Theme.radiusLg
         color: Theme.glass(Theme.panel, 0.94)
         border.color: Theme.glassEdge

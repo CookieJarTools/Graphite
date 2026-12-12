@@ -81,7 +81,7 @@ Rectangle {
         width: 28
         height: 28
         radius: Theme.radiusRow
-        color: moreMouse.containsMouse ? (root.on ? Theme.tint("#ffffff", 0.16) : Theme.hoverIcon) : "transparent"
+        color: moreMouse.containsMouse ? (root.on ? Theme.tint(Theme.onAccent, 0.14) : Theme.hoverIcon) : "transparent"
         Behavior on color { ColorAnimation { duration: Theme.durationInstant } }
 
         Accessible.role: Accessible.Button

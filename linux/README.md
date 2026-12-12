@@ -78,11 +78,15 @@ results) are in `~/.local/state/graphite/`.
 
 ## The look
 
-The look is called Vesper: graphite surfaces, 1 px hairlines, tight Inter type and one accent.
+The look is the Music player's, given to the whole shell: soft neutral greys on gentle
+top-to-bottom gradients (`modules/Surface.qml` for window panes and sidebars), rounded cards,
+muted type and round see-through controls (`RoundButton.qml`, `BarButton.qml`, `PillButton.qml`,
+`SliderBar.qml`, `FieldBox.qml`).
 `quickshell/config/Theme.qml` holds it, written by hand (the older `npm run build:qml-theme`
 refuses to overwrite it). Personalisation chooses:
 
-- **Accent:** indigo (the default), blue, mint, amber or rose.
+- **Accent:** graphite (the default: no colour, only greys and white), indigo, blue, mint,
+  amber or rose.
 - **Background blur:** the taskbar, pop-ups and Start see-through over a blur, or solid.
 - **Animation speed:** 0.5× to 1.5×; every animation's length is divided by it.
 - **Window animations:** off, and windows and the shell only fade, briefly.
@@ -95,6 +99,10 @@ line in its `desk.lua`, which `hyprland.lua` reads last. Apps follow too:
   (`gtk/`, from `npm run build:gtk-theme`; `gtk/apply.sh` writes them and the accent into
   `~/.config/gtk-{3,4}.0/gtk.css`). Files needs a restart to take new colours.
 - The kitty terminal gets `kitty/vesper.conf` with the accent, and open terminals reload.
+- Files and folders get Graphite's own icons (`icons/Graphite`, from
+  `scripts/gen-file-icons.py`): a grey tile with an outline glyph, as the Music player's songs,
+  and grey folders, over Adwaita for everything else. libadwaita's sidebars and panes (Files)
+  get the shell's gradients.
 - Capitaine cursors, and Papirus icons in the shell.
 
 **Text** is drawn the MacType way: slight hinting, subpixel smoothing and FreeType's stem
@@ -281,7 +289,20 @@ The Drives page lists every drive, to connect, eject, format or erase (never the
 
 **Files** (Nautilus) gets a Size column that gives folders their size too, a Drives place with
 the space left on each drive (as This PC), Delete Permanently, and opens folders for the rest
-of the desktop (`files/folder-sizes.py` with nautilus-python, `files/drives.sh`).
+of the desktop (`files/folder-sizes.py` with nautilus-python, `files/drives.sh`). Its right-click
+menu has **Convert to** for songs, videos and pictures, one or many: an M4A to MP3, FLAC, OGG,
+Opus or WAV with its tags and cover kept, a video to MP4, MKV, WebM, a GIF or its sound alone,
+a picture to PNG, JPG or WebP, each written beside the original (`files/convert.py`,
+`files/convert-files.py`, with ffmpeg and Pillow).
+
+Files is also the **file picker**: when an app asks for a file to open or a place to save, Files
+opens in its picking mode. Nautilus answers the desktop portal's file chooser itself;
+`files/nautilus.portal` makes it a portal of its own, and `system/session.sh` puts it first
+for file choosing (GTK's picker stands in if Files doesn't answer). Apps that ask the portal
+use it: Flathub apps, Chromium, Chrome and Electron apps (Claude, VS Code, Vesktop) and GTK 3
+apps (`GTK_USE_PORTAL` in `hyprland.lua`). Apps with a picker of their own (Qt and KDE apps,
+Steam, Firefox outside Flathub unless `widget.use-xdg-desktop-portal.file-picker` is 1, and
+GTK 4 apps outside Flathub) keep theirs.
 
 ## Keys
 

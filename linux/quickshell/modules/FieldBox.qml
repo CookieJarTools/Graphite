@@ -17,9 +17,9 @@ Rectangle {
 
     implicitWidth: 200
     implicitHeight: 36
-    radius: Theme.radiusSm
-    color: Theme.surface100
-    border.color: input.activeFocus ? Theme.accent : Theme.line
+    radius: Theme.radiusControl
+    color: Theme.control
+    border.color: input.activeFocus ? Theme.inkFaint : "transparent"
     border.width: 1
 
     TextInput {
@@ -43,7 +43,7 @@ Rectangle {
             anchors.fill: parent
             visible: input.text.length === 0
             text: root.placeholder
-            color: Theme.inkMuted
+            color: Theme.inkFaint
         }
     }
 }

@@ -2,7 +2,7 @@
 // mode "palette") and Home (mode "home"). Typing searches apps, files, folders and commands
 // (Search.qml): the scope chips appear (Tab moves between them), arrows move, Enter opens,
 // Ctrl+Enter opens as administrator, Escape clears the search first. With nothing typed the
-// launcher shows Places (Alt+1..9), the Pinned apps and every app, the most used this month
+// launcher shows Places (Alt+1..9), the Favourites and every app, the most used this month
 // first; Home and the palette Recent, with nothing picked until an arrow is pressed.
 import QtQuick
 import QtQuick.Layouts
@@ -372,19 +372,19 @@ FocusScope {
                     }
                 }
 
-                // Pinned, launcher only, while idle.
+                // Favourites (apps, files and folders), launcher only, while idle.
                 Section {
                     visible: !root.searching && root.mode === "launcher"
-                    title: "Pinned"
-                    count: Search.pinnedApps().length
+                    title: "Favourites"
+                    count: Search.pinnedItems().length
                 }
 
                 UiText {
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.space2
                     Layout.bottomMargin: Theme.space2
-                    visible: !root.searching && root.mode === "launcher" && Search.pinnedApps().length === 0
-                    text: "Right-click any app in the results and choose Pin."
+                    visible: !root.searching && root.mode === "launcher" && Search.pinnedItems().length === 0
+                    text: "Right-click any app, file or folder and choose Add to favourites."
                     color: Theme.inkFaint
                     font.pixelSize: Theme.hintSize
                 }
@@ -398,7 +398,7 @@ FocusScope {
                     columnSpacing: Theme.space1
 
                     Repeater {
-                        model: !root.searching && root.mode === "launcher" ? Search.pinnedApps() : []
+                        model: !root.searching && root.mode === "launcher" ? Search.pinnedItems() : []
 
                         Rectangle {
                             id: tile
@@ -497,7 +497,7 @@ FocusScope {
                                 Component.onCompleted: root.rowItems[group.offset + index] = this
                                 onHovered: root.selected = group.offset + index
                                 onActivated: asAdmin => root.openRow(modelData, asAdmin)
-                                onMenuRequested: event => { if (modelData.kind === "Apps") root.openMenu(this, event, modelData); }
+                                onMenuRequested: event => { if (modelData.kind !== "Commands") root.openMenu(this, event, modelData); }
                             }
                         }
                     }
@@ -644,7 +644,7 @@ FocusScope {
     function openMenu(target, event, item) {
         const point = target.mapToItem(null, event.x, event.y);
         const window = QsWindow.window;
-        ShellState.openMenu(window && window.screen ? window.screen.name : "", point.x, point.y, false, Search.appMenu(item));
+        ShellState.openMenu(window && window.screen ? window.screen.name : "", point.x, point.y, false, Search.menuFor(item));
     }
 
     // ---------- pieces ----------

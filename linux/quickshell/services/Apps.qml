@@ -123,7 +123,7 @@ Singleton {
     function warmUp() {
         const settings = ShellSettings.values;
         const pinned = (settings.taskbar.items || []).filter(item => item.type === "app" && item.pinned).map(item => item.key)
-            .concat(settings.pinned || []);
+            .concat((settings.pinned || []).filter(id => !/^(file|folder):/.test(id)));
         const used = list.map(app => app.id).filter(id => usesThisMonth(id) > 0)
             .sort((first, second) => usesThisMonth(second) - usesThisMonth(first));
         const ids = used.slice(0, 8).concat(pinned).filter((id, index, all) => all.indexOf(id) === index);

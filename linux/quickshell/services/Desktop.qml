@@ -414,9 +414,10 @@ Singleton {
     // that scheme (Theme may not have changed over to it yet): its fill, its text colour, the
     // words on the fill, and the terminal's selection (the accent at 30% over its background).
     function applyLook(dark) {
-        const accent = Theme.accentSet;
-        const text = dark ? accent.text : Qt.darker(accent.fill, 1.25).toString();
-        const selection = Qt.tint("#0b0c0e", "#4d" + accent.accent.slice(1)).toString();
+        const chosen = Theme.accents[Theme.accentName] || Theme.accents.graphite;
+        const accent = !dark && chosen.light ? chosen.light : chosen;
+        const text = dark || accent.knob ? accent.text : Qt.darker(accent.fill, 1.25).toString();
+        const selection = Qt.tint("#252527", "#4d" + accent.accent.slice(1)).toString();
         Quickshell.execDetached(["bash", linux + "/gtk/apply.sh", dark ? "dark" : "light", accent.fill, text, accent.onFill, selection]);
     }
 

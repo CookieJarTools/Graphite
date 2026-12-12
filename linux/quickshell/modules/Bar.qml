@@ -50,7 +50,9 @@ Scope {
     readonly property bool inUse: ShellState.launcherOpen || (ShellState.barBusy && (ShellState.panelScreen === screenName || (ShellState.popover && ShellState.popover.screen === screenName)
         || (ShellState.menu && ShellState.menu.screen === screenName) || (ShellState.tagPanel && ShellState.tagPanel.screen === screenName)))
         || (Menus.trayAt !== null && Menus.trayAt.screen === screenName) || previewRef !== "" || dragRef !== ""
-    readonly property bool shown: !autoHide || revealed || inUse
+        || genie.busy
+    // Held down while the desktop is revealed at sign-in (Reveal.qml), so it rises in after.
+    readonly property bool shown: !ShellState.introducing && (!autoHide || revealed || inUse)
 
     onShownChanged: if (!shown) ShellState.closePanels()
 
@@ -481,6 +483,28 @@ Scope {
             }
             onExited: hideAgain.restart()
         }
+    }
+
+    // Windows flying to and from their buttons (services/Genie.qml), with the bar up meanwhile.
+    GenieLayer {
+        id: genie
+        screen: scope.modelData
+        barHidden: !scope.shown
+        targetFor: hwnd => scope.genieTarget(hwnd)
+    }
+
+    // Where a window lands on the bar: its button's icon (whichever button holds it, a folder's
+    // included), measured where the bar sits when up; the middle of the bar without one.
+    function genieTarget(hwnd) {
+        const size = 32;
+        const pillTop = modelData.height - Theme.barInset - pill.height;
+        const buttons = Array.from({ length: repeater.count }, (_, index) => repeater.itemAt(index)).filter(Boolean);
+        const button = buttons.find(candidate => (candidate.item.windows || []).some(window => window.hwnd === hwnd))
+            || buttons.find(candidate => JSON.stringify(candidate.item).includes(hwnd));
+        if (!button) return { x: pill.x + (pill.width - size) / 2, y: pillTop + (pill.height - size) / 2, width: size, height: size };
+        const centreX = pill.x + row.x + apps.x + button.x + button.iconCentre;
+        const centreY = pillTop + row.y + apps.y + button.y + button.height / 2;
+        return { x: centreX - size / 2, y: centreY - size / 2, width: size, height: size };
     }
 
     // Where a menu opens over the bar, at x along it.

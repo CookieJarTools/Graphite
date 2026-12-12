@@ -141,6 +141,10 @@ Scope {
         function close(): void { ShellState.launcherOpen = false; }
         // An app (its desktop entry id) among the launcher's Pinned or not.
         function pin(appId: string, on: bool): void { Search.setPinned(appId, on); }
+        // A file or folder (an absolute path) among the launcher's Favourites or not (Files' menu,
+        // ../files/favourites.py).
+        function favourite(path: string, folder: bool, on: bool): void { Search.setFavourite(path, folder, on); }
+        function favourites(): string { return JSON.stringify(Search.settings.pinned || []); }
     }
 
     IpcHandler {

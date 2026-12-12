@@ -43,7 +43,15 @@ PanelWindow {
     onMenuChanged: {
         submenu = null;
         selected = -1;
-        if (open) keys.forceActiveFocus();
+        if (open) {
+            keys.forceActiveFocus();
+            arrive.restart();
+        }
+    }
+
+    PopIn {
+        id: arrive
+        target: main
     }
 
     HyprlandFocusGrab {
@@ -234,6 +242,7 @@ PanelWindow {
 
     MenuList {
         id: main
+        transformOrigin: root.menu && root.menu.above ? Item.Bottom : Item.Top
         items: root.menu ? root.menu.items : []
         x: root.menu ? Math.max(Theme.space2, Math.min(root.menu.x, root.width - width - Theme.space2)) : 0
         y: root.menu ? Math.max(Theme.space2, Math.min(root.menu.above ? root.menu.y - height : root.menu.y, root.height - height - Theme.space2)) : 0

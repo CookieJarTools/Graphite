@@ -141,6 +141,22 @@ Singleton {
         taskManagerOpen = true;
     }
     property bool taskViewOpen: false // Super+Tab (TaskView.qml)
+    // Signing in: true while the desktop is still under Reveal.qml's cover, the taskbar held
+    // down and Home's greeting waiting, so both play as it lifts. Decided as the shell starts,
+    // before anything is drawn: the first start of a session has no mark in the runtime folder
+    // (which goes when the person signs out), so restarting the shell later skips it.
+    property bool introducing: false
+    FileView {
+        id: revealMark
+        path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/graphite-revealed"
+        blockLoading: true
+        printErrors: false
+    }
+    Component.onCompleted: {
+        if (revealMark.text() !== "") return;
+        revealMark.setText("1");
+        introducing = true;
+    }
 
     // The launcher's key hints, shown after a fast wiggle of the mouse (LauncherView).
     property bool showHints: false

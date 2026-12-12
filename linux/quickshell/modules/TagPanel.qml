@@ -36,7 +36,13 @@ PanelWindow {
     WlrLayershell.namespace: "graphite-panel"
     WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
+    PopIn {
+        id: arrive
+        target: card
+    }
+
     onOpenChanged: if (open) {
+        arrive.restart();
         colour = Taskbar.freeColour();
         nameInput.text = "";
         nameInput.forceActiveFocus();
@@ -54,7 +60,9 @@ PanelWindow {
     }
 
     Rectangle {
+        id: card
         anchors.fill: parent
+        transformOrigin: Item.Bottom
         radius: Theme.radiusLg
         color: Theme.glass(Theme.panel, 0.94)
         border.color: Theme.glassEdge

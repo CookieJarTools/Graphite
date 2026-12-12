@@ -294,23 +294,20 @@ FloatingWindow {
             }
         }
 
+        Surface {
+            anchors.fill: parent
+        }
+
         RowLayout {
             anchors.fill: parent
             spacing: 0
 
             // ---------- the rail ----------
 
-            Rectangle {
+            Surface {
                 Layout.fillHeight: true
                 Layout.preferredWidth: 200
-                color: Theme.sidebar
-
-                Rectangle {
-                    anchors.right: parent.right
-                    width: 1
-                    height: parent.height
-                    color: Theme.divider
-                }
+                sidebar: true
 
                 ColumnLayout {
                     anchors.fill: parent
@@ -326,7 +323,7 @@ FloatingWindow {
 
                         Glyph {
                             name: "utilities-system-monitor-symbolic"
-                            tint: Theme.accentText
+                            tint: Theme.ink
                         }
 
                         UiText {
@@ -438,10 +435,10 @@ FloatingWindow {
                     Rectangle {
                         visible: root.tab === "processes"
                         Layout.preferredWidth: 220
-                        implicitHeight: 30
+                        implicitHeight: 32
                         radius: Theme.radiusControl
-                        color: Theme.tileOff
-                        border.color: search.activeFocus ? Theme.accentText : Theme.cardBorder
+                        color: Theme.control
+                        border.color: search.activeFocus ? Theme.inkFaint : "transparent"
                         border.width: 1
 
                         RowLayout {
@@ -1034,7 +1031,7 @@ FloatingWindow {
                 x: root.menu ? Math.max(Theme.space2, Math.min(root.menu.x, parent.width - width - Theme.space2)) : 0
                 y: root.menu ? (root.menu.y + height > parent.height - Theme.space2 ? Math.max(Theme.space2, root.menu.y - height) : root.menu.y) : 0
                 radius: Theme.radiusCard
-                color: Theme.panel
+                color: Theme.raised
                 border.color: Theme.border
                 border.width: 1
 

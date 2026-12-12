@@ -38,7 +38,7 @@ hl.config({
     misc = {
         disable_hyprland_logo = true,
         disable_splash_rendering = true,
-        background_color = "0x141516",
+        background_color = "0x08090b", -- the dark the greeter fades to, and the desktop rises out of
     },
     animations = { enabled = false },
     cursor = { no_hardware_cursors = 1 },

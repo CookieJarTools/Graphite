@@ -27,6 +27,28 @@ ShellRoot {
     // Once the welcome has played, the person's desktop starts (once, whichever screen ends first).
     property bool launching: false
 
+    // After the welcome, every screen fades to the dark the desktop then rises out of
+    // (Reveal.qml, and both Hyprlands' background), so signing in never cuts.
+    property real dim: 0
+
+    SequentialAnimation {
+        id: fadeOut
+        NumberAnimation {
+            target: root
+            property: "dim"
+            to: 1
+            duration: Theme.ms(450)
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Theme.easeInOut
+        }
+        ScriptAction { script: root.launchSession() }
+    }
+
+    function leave() {
+        if (launching || fadeOut.running) return;
+        fadeOut.start();
+    }
+
     function launchSession() {
         if (launching) return;
         launching = true;
@@ -138,8 +160,15 @@ ShellRoot {
                 Connections {
                     target: root
                     function onRefused(text) { view.refuse(text); }
-                    function onAccepted() { view.welcome("Welcome", () => root.launchSession()); }
+                    function onAccepted() { view.welcome("Welcome", () => root.leave()); }
                 }
+            }
+
+            Rectangle {
+                anchors.fill: parent
+                color: "#08090b"
+                opacity: root.dim
+                visible: opacity > 0
             }
         }
     }

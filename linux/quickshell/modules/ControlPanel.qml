@@ -95,23 +95,20 @@ FloatingWindow {
             }
         }
 
+        Surface {
+            anchors.fill: parent
+        }
+
         RowLayout {
             anchors.fill: parent
             spacing: 0
 
             // ---------- the sidebar ----------
 
-            Rectangle {
+            Surface {
                 Layout.fillHeight: true
                 Layout.preferredWidth: Theme.sidebarWidth
-                color: Theme.sidebar
-
-                Rectangle {
-                    anchors.right: parent.right
-                    width: 1
-                    height: parent.height
-                    color: Theme.divider
-                }
+                sidebar: true
 
                 ColumnLayout {
                     anchors.fill: parent
@@ -129,14 +126,12 @@ FloatingWindow {
                             implicitWidth: 32
                             implicitHeight: 32
                             radius: 16
-                            color: Theme.accentSoft
-                            border.color: Theme.accent
-                            border.width: 1
+                            color: Theme.control
 
                             UiText {
                                 anchors.centerIn: parent
                                 text: root.me ? (root.me.full || root.me.name).slice(0, 1).toUpperCase() : ""
-                                color: Theme.accentText
+                                color: Theme.ink
                                 font.weight: Theme.headingWeight
                             }
                         }
@@ -163,10 +158,10 @@ FloatingWindow {
                     // Find a setting.
                     Rectangle {
                         Layout.fillWidth: true
-                        implicitHeight: 30
+                        implicitHeight: 32
                         radius: Theme.radiusControl
-                        color: Theme.tileOff
-                        border.color: search.activeFocus ? Theme.accentText : Theme.cardBorder
+                        color: Theme.control
+                        border.color: search.activeFocus ? Theme.inkFaint : "transparent"
                         border.width: 1
 
                         RowLayout {
@@ -336,13 +331,22 @@ FloatingWindow {
 
                     WheelScroll { flickable: flick }
 
+                    // Each page arrives with a short fade, a few pixels up.
+                    ParallelAnimation {
+                        id: pageIn
+                        NumberAnimation { target: pageLoader; property: "opacity"; from: 0; to: 1; duration: Theme.durationBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+                        NumberAnimation { target: pageRise; property: "y"; from: Theme.rise; to: 0; duration: Theme.durationBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+                    }
+
                     Loader {
                         id: pageLoader
                         x: Theme.space9
                         width: Math.min(flick.width - Theme.space9 * 2, 820)
                         active: root.visible
                         source: root.current.source
+                        transform: Translate { id: pageRise }
                         onLoaded: {
+                            pageIn.restart();
                             flick.contentY = 0;
                             if (item.shown !== undefined) item.shown = Qt.binding(() => root.visible);
                             if (item.kind !== undefined) item.kind = Qt.binding(() => root.current.kind || "");

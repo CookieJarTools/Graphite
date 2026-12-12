@@ -35,7 +35,14 @@ PanelWindow {
     WlrLayershell.namespace: "graphite-taskview"
     WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
+    PopIn {
+        id: arrive
+        target: keys
+        from: Theme.grow(0.98)
+    }
+
     onOpenChanged: if (open) {
+        arrive.restart();
         Hyprland.refreshToplevels();
         Hyprland.refreshWorkspaces();
         shownDesktop = monitor && monitor.activeWorkspace ? monitor.activeWorkspace.id : 1;

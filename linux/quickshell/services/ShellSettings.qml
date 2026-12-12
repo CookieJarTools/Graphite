@@ -73,7 +73,7 @@ Singleton {
             quickLinks: ["~", "~/Downloads", "~/Documents", "~/Pictures", "~/.config"],
             showHome: true,
             dark: true,
-            accent: "indigo",
+            accent: "graphite",
             blur: true,
             animationSpeed: 1,
             windowAnimations: true,

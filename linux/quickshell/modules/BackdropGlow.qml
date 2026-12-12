@@ -1,4 +1,4 @@
-// The wallpaper, filling its parent: the base colour, a soft indigo glow from the top centre
+// The wallpaper, filling its parent: the base colour, a soft glow (white, or the accent) from the top centre
 // (an ellipse 55% of the width by 45% of the height, gone by 70% of its reach) and a 72 px
 // hairline grid that fades out from the upper middle. The desktop, the login screen and the
 // lock screen all stand on it. While `live`, the glow drifts slowly from side to side and

@@ -242,8 +242,48 @@ Singleton {
             .map(pair => appItem(pair.entry));
     }
 
-    function pinnedApps() {
-        return (settings.pinned || []).map(id => DesktopEntries.byId(id)).filter(Boolean).map(appItem);
+    // The launcher's Favourites: apps (their desktop entry ids), and files and folders, kept as
+    // "file:<path>" and "folder:<path>".
+    function pinnedItems() {
+        return (settings.pinned || []).map(id => {
+            const place = /^(file|folder):(.+)$/.exec(id);
+            if (place) return pathItem(place[2], place[1] === "folder");
+            const entry = DesktopEntries.byId(id);
+            return entry ? appItem(entry) : null;
+        }).filter(Boolean);
+    }
+
+    function pathItem(target, folder) {
+        const parts = target.split("/");
+        const name = parts[parts.length - 1] || target;
+        return {
+            kind: folder ? "Folders" : "Files",
+            id: (folder ? "folder:" : "file:") + target,
+            name: name,
+            alias: folder ? baseAlias(name) : "",
+            path: tilde(parts.slice(0, -1).join("/") || "/"),
+            target: target,
+            icon: folder ? "folder" : fileIcon(name)
+        };
+    }
+
+    // A file's icon from its extension, near enough without reading it.
+    function fileIcon(name) {
+        const ext = name.includes(".") ? name.split(".").pop().toLowerCase() : "";
+        const kinds = {
+            "image-x-generic": ["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "tif", "tiff", "heic", "avif", "ico", "xcf", "kra"],
+            "audio-x-generic": ["mp3", "m4a", "flac", "ogg", "oga", "opus", "wav", "aac", "wma"],
+            "video-x-generic": ["mp4", "mkv", "webm", "avi", "mov", "wmv", "m4v"],
+            "application-pdf": ["pdf"],
+            "x-office-document": ["doc", "docx", "odt", "rtf"],
+            "x-office-spreadsheet": ["xls", "xlsx", "ods", "csv"],
+            "x-office-presentation": ["ppt", "pptx", "odp"],
+            "package-x-generic": ["zip", "7z", "rar", "tar", "gz", "xz", "zst", "bz2"],
+            "text-x-script": ["sh", "py", "js", "ts", "qml", "cs", "c", "cpp", "h", "rs", "go", "lua", "json", "html", "css"],
+            "application-x-executable": ["exe", "msi", "appimage"]
+        };
+        for (const icon in kinds) if (kinds[icon].includes(ext)) return icon;
+        return "text-x-generic";
     }
 
     // ---------- opening ----------
@@ -289,9 +329,34 @@ Singleton {
 
     function setPinned(id, pinned) {
         ShellSettings.update(values => {
-            values.pinned = values.pinned.filter(candidate => candidate !== id);
+            values.pinned = (values.pinned || []).filter(candidate => candidate !== id);
             if (pinned) values.pinned.push(id);
         });
+    }
+
+    // What an app, file or folder is kept as among the Favourites ("" for a command).
+    function favouriteId(item) {
+        if (!item) return "";
+        if (item.kind === "Apps") return item.id;
+        if (item.kind === "Files" || item.kind === "Folders") return (item.kind === "Folders" ? "folder:" : "file:") + expand(item.target);
+        return "";
+    }
+
+    // A file or folder (an absolute path) among the Favourites or not.
+    function setFavourite(path, folder, on) {
+        const target = path.length > 1 ? path.replace(/\/+$/, "") : path;
+        setPinned((folder ? "folder:" : "file:") + target, on);
+    }
+
+    // A row's right-click menu: an app's, or a file's or folder's.
+    function menuFor(item) {
+        if (item.kind === "Apps") return appMenu(item);
+        const id = favouriteId(item);
+        const parent = expand(item.target).split("/").slice(0, -1).join("/") || "/";
+        return [
+            { text: isPinned(id) ? "Remove from favourites" : "Add to favourites", action: () => setPinned(id, !isPinned(id)) },
+            { text: "Open file location", visible: item.kind === "Files", action: () => openFolder(parent) }
+        ];
     }
 
     function labelOf(id) {
@@ -305,7 +370,7 @@ Singleton {
         });
     }
 
-    // An app row's right-click menu: as administrator, pins (bar and launcher), its label.
+    // An app row's right-click menu: as administrator, the bar's pin and Favourites, its label.
     function appMenu(item) {
         const onBar = (ShellSettings.taskbar.items || []).some(stored => stored.type === "app" && stored.key === item.id && stored.pinned);
         const label = labelOf(item.id);
@@ -313,7 +378,7 @@ Singleton {
             { text: "Run as administrator", visible: Apps.canRunAsAdmin(item.id), action: () => Apps.runAsAdmin(item.id) },
             { separator: true, visible: Apps.canRunAsAdmin(item.id) },
             { text: onBar ? "Unpin from taskbar" : "Pin to taskbar", action: () => Taskbar.setPinned({ key: item.id, name: item.name, icon: item.icon }, !onBar) },
-            { text: isPinned(item.id) ? "Unpin" : "Pin", action: () => setPinned(item.id, !isPinned(item.id)) },
+            { text: isPinned(item.id) ? "Remove from favourites" : "Add to favourites", action: () => setPinned(item.id, !isPinned(item.id)) },
             {
                 text: "Label",
                 submenu: Taskbar.labels.map(name => ({ text: name, checked: label === name, colour: Taskbar.labelColour(name), action: () => setLabel(item.id, name) }))

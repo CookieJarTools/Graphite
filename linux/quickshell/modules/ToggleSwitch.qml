@@ -1,4 +1,4 @@
-// An on/off switch: a 36 x 20 track, the accent while on, with a white knob that slides across;
+// An on/off switch: a 36 x 20 track, the accent while on, with a knob that slides across;
 // a click flips it (toggled() asks the owner to change `on`).
 import QtQuick
 import qs.config
@@ -28,7 +28,8 @@ Rectangle {
         radius: 8
         y: 2
         x: root.on ? root.width - width - 2 : 2
-        color: "#ffffff"
+        color: root.on ? Theme.knobOn : Theme.ink
+        Behavior on color { ColorAnimation { duration: Theme.durationKnob } }
         Behavior on x { NumberAnimation { duration: Theme.durationKnob; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSpring } }
     }
 

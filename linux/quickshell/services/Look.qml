@@ -11,7 +11,7 @@ Singleton {
     id: root
 
     readonly property var values: ShellSettings.values || ({})
-    readonly property string accent: values.accent || "indigo"
+    readonly property string accent: values.accent || "graphite"
     readonly property bool blur: values.blur !== false
     readonly property real speed: Number(values.animationSpeed) || 1
     readonly property bool windowAnimations: values.windowAnimations !== false

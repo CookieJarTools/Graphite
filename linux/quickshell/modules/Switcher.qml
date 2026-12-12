@@ -25,6 +25,7 @@ PanelWindow {
             if (windows.length === 0) return;
             index = windows.length > 1 ? (delta > 0 ? 1 : windows.length - 1) : 0;
             open = true;
+            arrive.restart();
             return;
         }
         index = (index + delta + windows.length) % windows.length;
@@ -123,7 +124,14 @@ PanelWindow {
         }
     }
 
+    PopIn {
+        id: arrive
+        target: box
+        from: Theme.grow(0.98)
+    }
+
     Rectangle {
+        id: box
         anchors.centerIn: parent
         width: Math.min(cards.implicitWidth, root.width - Theme.space10 * 2) + Theme.space4 * 2
         height: cards.implicitHeight + Theme.space4 * 2

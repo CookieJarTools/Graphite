@@ -161,11 +161,15 @@ Singleton {
 
     // Brought forward and given the keyboard: back from minimised if it was, and raised as well
     // as focused, as focusing alone leaves it under an X11 window (Steam) in front of it.
+    // A minimised window flies back out of the bar first (Genie.qml), and is focused once back.
     function focusWindow(hwnd) {
+        const raise = () => {
+            Hyprland.dispatch(`hl.dsp.focus({ window = "address:${hwnd}" })`);
+            Hyprland.dispatch(`hl.dsp.window.alter_zorder({ mode = "top", window = "address:${hwnd}" })`);
+        };
         const window = windows.find(candidate => candidate.hwnd === hwnd);
-        if (window && window.minimized) restore(hwnd);
-        Hyprland.dispatch(`hl.dsp.focus({ window = "address:${hwnd}" })`);
-        Hyprland.dispatch(`hl.dsp.window.alter_zorder({ mode = "top", window = "address:${hwnd}" })`);
+        if (window && window.minimized) restore(hwnd, raise);
+        else raise();
     }
 
     // A game may not take the keyboard back by itself (hypr/hyprland.lua): it asks for it the
@@ -230,12 +234,24 @@ Singleton {
         onTriggered: root.gameAsks(hwnd, true)
     }
 
+    // Minimising and restoring fly the window into its button and back out (Genie.qml), unless
+    // window animations are off; then it goes and comes at once.
     function minimize(hwnd) {
+        if (!Genie.minimize(hwnd)) moveToMinimized(hwnd);
+    }
+
+    function restore(hwnd, after) {
+        if (Genie.restore(hwnd, after)) return;
+        moveBack(hwnd);
+        if (after) after();
+    }
+
+    function moveToMinimized(hwnd) {
         Hyprland.dispatch(`hl.dsp.window.move({ workspace = "${root.minimizedWorkspace}", window = "address:${hwnd}", follow = false })`);
         refresh();
     }
 
-    function restore(hwnd) {
+    function moveBack(hwnd) {
         const workspace = Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.name : "1";
         Hyprland.dispatch(`hl.dsp.window.move({ workspace = "${workspace}", window = "address:${hwnd}" })`);
     }

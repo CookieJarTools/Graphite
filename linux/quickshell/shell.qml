@@ -32,7 +32,7 @@ ShellRoot {
     Binding {
         target: Theme
         property: "accentName"
-        value: ShellSettings.values ? ShellSettings.values.accent || "indigo" : "indigo"
+        value: ShellSettings.values ? ShellSettings.values.accent || "graphite" : "graphite"
     }
     Binding {
         target: Theme
@@ -85,6 +85,9 @@ ShellRoot {
 
         Backdrop {}
     }
+
+    // Signing in: the desktop fades up out of the dark and the taskbar rises in, once a session.
+    Reveal {}
 
     Variants {
         model: Quickshell.screens

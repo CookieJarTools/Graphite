@@ -1,5 +1,6 @@
-// The shell's look: Vesper (graphite surfaces, 1px hairlines, tight Inter type, one accent,
-// short purposeful motion). Every surface draws its colours, type, spacing, radii and timings
+// The shell's look: soft neutral greys on gentle top-to-bottom gradients, rounded cards, muted
+// type and round see-through controls, the Music player's look given to everything (it was
+// Vesper's near-black and indigo before), with tight Inter type and short purposeful motion. Every surface draws its colours, type, spacing, radii and timings
 // from here. Written by hand: it no longer comes from design/graphite/tokens.json, which still
 // styles the Windows version. The apps' dark GTK colours (scripts/gen-gtk-theme.js) and the
 // terminal's (linux/kitty/vesper.conf) copy these; services/Desktop.qml hands them the accent.
@@ -17,8 +18,9 @@ Singleton {
     // Dark unless the shell is told otherwise (Settings, or the time of day). The light
     // colours are Graphite's own: Vesper has no light theme yet.
     property bool dark: true
-    // "indigo", "blue", "mint", "amber" or "rose".
-    property string accentName: "indigo"
+    // "graphite" (no colour: the greys and white of the Music player), "indigo", "blue",
+    // "mint", "amber" or "rose".
+    property string accentName: "graphite"
     // Off, the see-through surfaces (taskbar, toasts, launcher) turn solid.
     property bool blur: true
     // Every duration is divided by this: 0.5 is half as fast, 1.5 half as fast again.
@@ -30,61 +32,82 @@ Singleton {
 
     // Each accent: the colour itself (indicators, progress, the selection tint), a fill for
     // buttons with `onFill` text on it (4.5:1 or better), and a lighter one for text and focus.
+    // `knob` is a switch's knob while on; `light` replaces the set in light mode.
     readonly property var accents: ({
+        graphite: { accent: "#d8d8dc", fill: "#e5e5e7", text: "#f4f4f5", onFill: "#1f1f21", knob: "#2c2c2e", name: "Graphite",
+            light: { accent: "#48484a", fill: "#3a3a3c", text: "#2c2c2e", onFill: "#ffffff", knob: "#ffffff", name: "Graphite" } },
         indigo: { accent: "#6E79F2", fill: "#5B63E6", text: "#9AA2FF", onFill: "#FFFFFF", name: "Indigo" },
         blue: { accent: "#3B9BEB", fill: "#2A78C2", text: "#8CC4F5", onFill: "#FFFFFF", name: "Blue" },
         mint: { accent: "#3FBF9B", fill: "#3FBF9B", text: "#7FDDBF", onFill: "#08090B", name: "Mint" },
         amber: { accent: "#E0A24A", fill: "#E0A24A", text: "#F0C47F", onFill: "#08090B", name: "Amber" },
         rose: { accent: "#E5729A", fill: "#C24D78", text: "#F2A5BF", onFill: "#FFFFFF", name: "Rose" }
     })
-    readonly property var accentNames: ["indigo", "blue", "mint", "amber", "rose"]
-    readonly property var accentSet: accents[accentName] || accents.indigo
+    readonly property var accentNames: ["graphite", "indigo", "blue", "mint", "amber", "rose"]
+    readonly property var accentSet: {
+        const set = accents[accentName] || accents.graphite;
+        return !dark && set.light ? set.light : set;
+    }
 
-    // Surfaces, darkest first.
-    readonly property color wallpaper: dark ? "#08090B" : "#dcdad6"
-    readonly property color sidebar: dark ? "#0B0C0E" : "#ecebe8"
-    readonly property color window: dark ? "#0F1012" : "#f4f3f1"
-    readonly property color panel: dark ? "#131417" : "#ffffff"
-    readonly property color raised: dark ? "#16171B" : "#ffffff"
+    // Surfaces, darkest first. Windows draw their panes and sidebars as gradients, lighter at the
+    // top (Surface.qml); the flat colours are those gradients' middles, for what sits on them.
+    readonly property color wallpaper: dark ? "#111113" : "#dcdad6"
+    readonly property color sidebar: dark ? "#3a3a3c" : "#eeeef0"
+    readonly property color window: dark ? "#2c2c2e" : "#f7f7f8"
+    readonly property color panel: dark ? "#333335" : "#ffffff"
+    readonly property color raised: dark ? "#3a3a3c" : "#ffffff"
+    readonly property color sidebarTop: dark ? "#4a4a4c" : "#f6f6f7"
+    readonly property color sidebarBottom: dark ? "#2c2c2e" : "#e6e6e9"
+    readonly property color paneTop: dark ? "#3b3b3d" : "#ffffff"
+    readonly property color paneBottom: dark ? "#1f1f21" : "#f0f0f2"
 
     // Text: primary, secondary (and inactive icons), labels and hints.
-    readonly property color ink: dark ? "#EDEEF0" : "#1c1d1f"
-    readonly property color inkMuted: dark ? "#A0A3AB" : "#5a5c60"
-    readonly property color inkFaint: dark ? "#8A8F98" : "#6b6d72"
+    readonly property color ink: dark ? "#f4f4f5" : "#1c1c1e"
+    readonly property color inkMuted: dark ? "#bdbdc1" : "#5a5a5f"
+    readonly property color inkFaint: dark ? "#8e8e93" : "#6e6e73"
 
     readonly property color accent: dark ? accentSet.accent : accentSet.fill
     readonly property color accentFill: accentSet.fill
     readonly property color onAccent: accentSet.onFill
-    readonly property color accentText: dark ? accentSet.text : Qt.darker(accentSet.fill, 1.25)
+    readonly property color accentText: dark || accentSet.knob ? accentSet.text : Qt.darker(accentSet.fill, 1.25)
+    readonly property color knobOn: accentSet.knob || "#ffffff"
     // A selected list row: the accent at 16%.
     readonly property color accentSoft: Qt.rgba(accent.r, accent.g, accent.b, 0.16)
 
-    readonly property color success: dark ? "#6FD3A4" : "#2f7a55"
-    readonly property color warning: dark ? "#EDB96B" : "#8a5a12"
-    readonly property color danger: dark ? "#F08A8A" : "#b0372c"
+    readonly property color success: dark ? "#7fd8ab" : "#2f7a55"
+    readonly property color warning: dark ? "#f0c070" : "#8a5a12"
+    readonly property color danger: dark ? "#ff8f87" : "#b0372c"
 
     // Hairlines: around windows, panels and toasts; rules inside them.
-    readonly property color border: dark ? "#17ffffff" : "#1a000000"
-    readonly property color divider: dark ? "#12ffffff" : "#14000000"
+    // Lines: around pop-ups and menus (soft, see-through white); between a sidebar and its
+    // pane and inside lists (a shadow line, as the Music player's).
+    readonly property color border: dark ? "#24ffffff" : "#1a000000"
+    readonly property color divider: dark ? "#40000000" : "#14000000"
     // Tints over any surface: a row under the pointer, an icon button under it, the chosen
     // sidebar item.
-    readonly property color hoverRow: dark ? "#0dffffff" : "#0a000000"
-    readonly property color hoverIcon: dark ? "#14ffffff" : "#10000000"
-    readonly property color activeRow: dark ? "#12ffffff" : "#0f000000"
-    // Settings groups and stat tiles.
-    readonly property color cardFill: dark ? "#05ffffff" : "#05000000"
-    readonly property color cardBorder: dark ? "#14ffffff" : "#14000000"
+    readonly property color hoverRow: dark ? "#10ffffff" : "#0a000000"
+    readonly property color hoverIcon: dark ? "#1effffff" : "#10000000"
+    readonly property color activeRow: dark ? "#1effffff" : "#0f000000"
+    // Round buttons, fields and covers: see-through white, a little more under the pointer.
+    readonly property color control: dark ? "#24ffffff" : "#12000000"
+    readonly property color controlHover: dark ? "#38ffffff" : "#1f000000"
+    // Settings groups and stat tiles: soft cards with no hard edge.
+    readonly property color cardFill: dark ? "#0cffffff" : "#08000000"
+    readonly property color cardBorder: dark ? "#0affffff" : "#0d000000"
     // Controls: a switch while off, a segment while chosen, a quick-settings tile while off,
-    // a slider's empty track.
-    readonly property color switchOff: dark ? "#24ffffff" : "#24000000"
-    readonly property color segmentOn: dark ? "#1affffff" : "#ffffff"
-    readonly property color tileOff: dark ? "#0fffffff" : "#0d000000"
-    readonly property color track: dark ? "#1fffffff" : "#1f000000"
+    // a slider's empty track and its fill.
+    readonly property color switchOff: dark ? "#38ffffff" : "#24000000"
+    readonly property color segmentOn: dark ? "#30ffffff" : "#ffffff"
+    readonly property color tileOff: dark ? "#1affffff" : "#0d000000"
+    readonly property color track: dark ? "#40ffffff" : "#1f000000"
+    readonly property color sliderFill: dark ? "#cfcfd3" : "#3a3a3c"
 
     // The desktop: the glow from the top, the grid, the dimming behind the launcher, the
     // taskbar's running dot and its handle while hidden.
-    readonly property color glow: dark ? Qt.rgba(99 / 255, 102 / 255, 232 / 255, 0.24) : Qt.rgba(99 / 255, 102 / 255, 232 / 255, 0.12)
-    readonly property color gridLine: dark ? "#09ffffff" : "#0d000000"
+    // The glow takes the accent; with no accent (graphite) it's a soft white.
+    readonly property color glow: accentName === "graphite" || !accents[accentName]
+        ? (dark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(0, 0, 0, 0.06))
+        : tint(accents[accentName].accent, dark ? 0.24 : 0.12)
+    readonly property color gridLine: dark ? "#07ffffff" : "#0d000000"
     readonly property color scrim: dark ? Qt.rgba(4 / 255, 5 / 255, 7 / 255, 0.5) : Qt.rgba(20 / 255, 20 / 255, 22 / 255, 0.3)
     readonly property color runningDot: dark ? "#73ffffff" : "#73000000"
     readonly property color handle: dark ? "#38ffffff" : "#38000000"
@@ -110,8 +133,8 @@ Singleton {
     readonly property color glassEdge: border
     readonly property color glassSheen: sheen
     readonly property color line: divider
-    readonly property color lineStrong: dark ? "#29ffffff" : "#33000000"
-    readonly property color key: dark ? "#0fffffff" : "#ecebe8"
+    readonly property color lineStrong: dark ? "#30ffffff" : "#33000000"
+    readonly property color key: dark ? "#1affffff" : "#ecebe8"
     readonly property color tagBlue: dark ? "#7ea6ea" : "#3a66b5"
     readonly property color tagGreen: dark ? "#6FD3A4" : "#357a45"
     readonly property color tagViolet: dark ? "#ad97e4" : "#6f55b5"
@@ -159,12 +182,12 @@ Singleton {
     readonly property real space10: 40
 
     readonly property real radiusSm: 6       // menu row
-    readonly property real radiusRow: 7      // list row, icon button
-    readonly property real radiusControl: 8  // button, field
-    readonly property real radiusCard: 10    // card, taskbar button, menu
-    readonly property real radiusMd: 12      // window, toast
-    readonly property real radiusLg: 14      // launcher, quick settings, panels
-    readonly property real radiusBar: 16     // taskbar
+    readonly property real radiusRow: 8      // list row, icon button
+    readonly property real radiusControl: 10 // button, field
+    readonly property real radiusCard: 12    // card, taskbar button, menu
+    readonly property real radiusMd: 14      // window, toast
+    readonly property real radiusLg: 16      // launcher, quick settings, panels
+    readonly property real radiusBar: 18     // taskbar
     readonly property real radiusFull: 999
 
     readonly property real barButton: 44

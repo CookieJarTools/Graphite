@@ -42,7 +42,7 @@ Rectangle {
                 : root.item.kind === "Apps" ? Quickshell.iconPath(root.item.icon, "application-x-executable")
                 : root.item.kind === "Commands" ? Quickshell.iconPath(root.item.glyph, "system-run")
                 : root.item.kind === "Folders" ? Quickshell.iconPath("folder", "inode-directory")
-                : Quickshell.iconPath("text-x-generic", "unknown")
+                : Quickshell.iconPath(Search.fileIcon(root.item.name), "text-x-generic")
         }
 
         UiText {

@@ -62,7 +62,16 @@ PanelWindow {
         if (!session.greeted && focusedHere) {
             session.greeted = true;
             greeting = true;
-            intro.restart();
+            hello.opacity = 0;
+            // At sign-in it waits for the desktop to be revealed (Reveal.qml).
+            if (!ShellState.introducing) intro.restart();
+        }
+    }
+
+    Connections {
+        target: ShellState
+        function onIntroducingChanged() {
+            if (!ShellState.introducing && root.greeting && !intro.running) intro.restart();
         }
     }
 
