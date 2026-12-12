@@ -21,7 +21,10 @@ out="${XDG_DATA_HOME:-$HOME/.local/share}/graphite/hyprbars-$version.so"
 # Built already, from these same additions and for this same Hyprland. Arch rebuilds Hyprland
 # against new libraries without changing its version, and a plugin built before that refuses
 # to load ("Version mismatch"), so the libraries' versions count too.
-deps="$(pkg-config --modversion hyprland aquamarine hyprutils hyprlang hyprgraphics hyprcursor 2>/dev/null || true)"
+# Nor do the libraries always change: a rebuild of the same Hyprland (pacman's 0.57.2-4) is
+# told apart only by its binary, so its time counts as well.
+deps="$(pkg-config --modversion hyprland aquamarine hyprutils hyprlang hyprgraphics hyprcursor 2>/dev/null || true)
+$(stat -Lc %Y "$(command -v Hyprland || command -v hyprland)" 2>/dev/null || true)"
 stamp="$( { cat "$here"/build.sh "$here"/graphite-*; echo "$deps"; } | sha256sum | cut -d' ' -f1)"
 if [ -f "$out" ] && [ "$(cat "$out.stamp" 2>/dev/null)" = "$stamp" ]; then
     echo "$out"
@@ -40,7 +43,11 @@ else
     timeout 300 git clone -q https://github.com/hyprwm/hyprland-plugins.git "$src" </dev/null
 fi
 # The commit hyprpm pins for this Hyprland ("# 0.56.2" after it), else the newest.
-commit="$(grep -E "# $version\$" "$src/hyprpm.toml" 2>/dev/null | grep -oE '"[0-9a-f]{40}"' | tail -1 | tr -d '"' || true)"
+# Read from what was fetched, not the checkout (which a fetch leaves where it was), and by
+# Hyprland's own commit first: the version's comment isn't always there.
+pins="$(git -C "$src" show origin/HEAD:hyprpm.toml 2>/dev/null || true)"
+hash="$(sed -n 's/^#define GIT_COMMIT_HASH *"\([0-9a-f]*\)".*/\1/p' "$(pkg-config --variable=includedir hyprland)/hyprland/src/version.h" 2>/dev/null || true)"
+commit="$( { [ -n "$hash" ] && grep -F "\"$hash\"" <<<"$pins"; grep -E "# $version\$" <<<"$pins"; } 2>/dev/null | grep -oE '"[0-9a-f]{40}"' | sed -n 2p | tr -d '"' || true)"
 commit="${commit:-origin/HEAD}"
 
 work="$(mktemp -d)"
