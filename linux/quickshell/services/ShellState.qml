@@ -37,6 +37,16 @@ Singleton {
     // How far along the taskbar the things poured out of it reach, so its liquid can stretch out
     // under one wider than it is: { key: { screen, from, to } } in screen pixels along the bar.
     property var barReach: ({})
+    // Where each screen's taskbar liquid reaches along its edge right now: { screen: { from, to } }.
+    property var barExtent: ({})
+
+    function setBarExtent(screenName, from, to) {
+        const now = barExtent[screenName];
+        if (now && Math.abs(now.from - from) < 0.5 && Math.abs(now.to - to) < 0.5) return;
+        const copy = Object.assign({}, barExtent);
+        copy[screenName] = { from: from, to: to };
+        barExtent = copy;
+    }
     property int reachKeys: 0
 
     function newReachKey() {

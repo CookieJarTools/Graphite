@@ -66,8 +66,14 @@ PanelWindow {
     }
     property real slideLag: 0
     onSlideAtChanged: slideLag = Math.min(Theme.space4 * 4, Math.abs(along - slideAt) * 0.35)
-    readonly property real cardSize: (vertical ? contentHeight : contentWidth) + (slides ? slideLag : 0)
-    readonly property real slideStart: Math.max(fillet + Theme.space2, Math.min(slideAt - cardSize / 2, room - cardSize - fillet - Theme.space2))
+    // Sliding, it's kept within the bar as it is now (ShellState.barExtent), clear of its
+    // rounded ends: the bar stretches out first and the liquid follows, never hanging over.
+    readonly property var barNow: screen && slides ? ShellState.barExtent[screen.name] : undefined
+    readonly property real barLo: barNow ? barNow.from + Theme.liquidFillet + Theme.radiusBar : -Infinity
+    readonly property real barHi: barNow ? barNow.to - Theme.liquidFillet - Theme.radiusBar : Infinity
+    readonly property real freeSize: (vertical ? contentHeight : contentWidth) + (slides ? slideLag : 0)
+    readonly property real cardSize: barNow ? Math.max(0, Math.min(freeSize, barHi - barLo)) : freeSize
+    readonly property real slideStart: Math.max(barLo, Math.min(Math.max(fillet + Theme.space2, Math.min(slideAt - cardSize / 2, room - cardSize - fillet - Theme.space2)), barHi - cardSize))
 
     anchors {
         bottom: edge === "bottom" || (vertical && fromEnd)

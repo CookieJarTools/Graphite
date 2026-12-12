@@ -216,6 +216,13 @@ Scope {
             // to come back.
             Behavior on growFrom { enabled: !Theme.reducedMotion; SpringAnimation { spring: 9; damping: 0.55; epsilon: 0.25 } }
             Behavior on growTo { enabled: !Theme.reducedMotion; SpringAnimation { spring: 9; damping: 0.55; epsilon: 0.25 } }
+            function tellExtent() {
+                if (Theme.barFloating) ShellState.setBarExtent(scope.screenName, -1e6, 1e6);
+                else ShellState.setBarExtent(scope.screenName, growFrom, growTo);
+            }
+            onGrowFromChanged: tellExtent()
+            onGrowToChanged: tellExtent()
+            Component.onCompleted: tellExtent()
             x: pill.vertical ? pill.x : growFrom
             y: pill.vertical ? growFrom : pill.y
             width: pill.vertical ? pill.width : growTo - growFrom
