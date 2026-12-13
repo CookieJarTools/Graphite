@@ -59,6 +59,31 @@ Scope {
 
     onShownChanged: if (!shown) ShellState.closePanels()
 
+    // A fullscreen window (a game, say) covers Hyprland's Top layer, even while another window
+    // has the focus over it. While the bar is wanted over one (the launcher, a panel, the edge
+    // touched), it and what pours out of it go up to the Overlay layer, and stay there until it
+    // has drained away again; otherwise the launcher would rise out of a bar that isn't there.
+    readonly property bool fullscreenHere: workspaceHere !== null && !!workspaceHere.hasFullscreen
+    // (Brought back by the edge, not just shown for a moment as the shell starts.)
+    property bool edgeBrought: false
+    onRevealedChanged: if (!revealed) edgeBrought = false
+    readonly property bool wantedOver: inUse || (autoHide && revealed && edgeBrought)
+    property bool overFullscreen: wantedOver
+    onWantedOverChanged: {
+        if (wantedOver) {
+            settleUnder.stop();
+            overFullscreen = true;
+        } else {
+            settleUnder.restart();
+        }
+    }
+    Timer {
+        id: settleUnder
+        interval: Math.max(Theme.durationBarMove, Theme.durationLiquidOut, Theme.durationBarFade) + 200
+        onTriggered: scope.overFullscreen = false
+    }
+    readonly property int layer: fullscreenHere && overFullscreen ? WlrLayer.Overlay : WlrLayer.Top
+
     // Brought back by the edge, it goes again once the pointer is not on it.
     Timer {
         id: hideAgain
@@ -166,7 +191,7 @@ Scope {
         exclusiveZone: scope.autoHide ? 0 : Theme.barTop
         color: "transparent"
         WlrLayershell.namespace: "graphite-bar"
-        WlrLayershell.layer: WlrLayer.Top
+        WlrLayershell.layer: scope.layer
         // Only the bar itself takes the pointer; the strip around it shows the backdrop.
         // Attached and drained away, nothing of it takes the pointer.
         mask: Region { item: Theme.barFloating || scope.shown ? pill : noInput }
@@ -606,6 +631,7 @@ Scope {
             hoverEnabled: true
             onEntered: {
                 scope.revealed = true;
+                scope.edgeBrought = true;
                 hideAgain.restart();
             }
             onExited: hideAgain.restart()
@@ -701,6 +727,7 @@ Scope {
 
     QuickSettings {
         id: quickPanel
+        WlrLayershell.layer: scope.layer
         screen: scope.modelData
         screenName: scope.screenName
         barWindow: bar
@@ -709,6 +736,7 @@ Scope {
 
     CalendarPanel {
         id: calendarPanel
+        WlrLayershell.layer: scope.layer
         screen: scope.modelData
         screenName: scope.screenName
         barWindow: bar
@@ -717,6 +745,7 @@ Scope {
 
     TrayPanel {
         id: trayPanel
+        WlrLayershell.layer: scope.layer
         screen: scope.modelData
         screenName: scope.screenName
         barWindow: bar
@@ -725,6 +754,7 @@ Scope {
 
     Popover {
         id: popoverPanel
+        WlrLayershell.layer: scope.layer
         screen: scope.modelData
         screenName: scope.screenName
         barWindow: bar
@@ -733,11 +763,13 @@ Scope {
 
     Previews {
         screen: scope.modelData
+        WlrLayershell.layer: scope.layer
         bar: scope
     }
 
     TagPanel {
         id: tagPanel
+        WlrLayershell.layer: scope.layer
         screen: scope.modelData
         screenName: scope.screenName
         barWindow: bar
