@@ -81,6 +81,17 @@ ColumnLayout {
         }
 
         CpRow {
+            glyph: "audio-headset-symbolic"
+            label: "Bluetooth headset microphones"
+            hint: "Off keeps headphones in full quality; on lets apps use their mic, which drops them to call quality while recording"
+
+            ToggleSwitch {
+                on: SoundDevices.headsetMics
+                onToggled: SoundDevices.setHeadsetMics(!SoundDevices.headsetMics)
+            }
+        }
+
+        CpRow {
             label: "Record sound from"
             hint: "In this order: the first one connected is used"
 

@@ -10,8 +10,11 @@ pragma Singleton
 // Turned off, as Windows' "Don't allow": no app can use them and they're never chosen for the
 // sound. WirePlumber leaves them out by a rule (node.disabled) in
 // ~/.config/wireplumber/wireplumber.conf.d/50-graphite-off.conf, written from settings.json's
-// soundOff ([{ name, description, input }]) and read when it restarts. A Bluetooth headset's
-// microphone goes by turning off the switch to its call mode (below).
+// soundOff ([{ name, description, input }]) and read when it restarts.
+//
+// Bluetooth headsets' microphones are off unless settings.json's headsetMics is true: an app
+// that records (a game's voice chat) would otherwise switch the headphones to call mode, mono
+// and phone quality, for as long as it listens. Turning one off in the list does the same.
 
 import QtQuick
 import Quickshell
@@ -23,6 +26,19 @@ Singleton {
 
     readonly property var off: (ShellSettings.values && ShellSettings.values.soundOff) || []
     readonly property var order: (ShellSettings.values && ShellSettings.values.soundOrder) || ({ outputs: [], inputs: [] })
+    readonly property bool headsetMics: !!(ShellSettings.values && ShellSettings.values.headsetMics)
+
+    // The rules on disk follow the settings from the start (nothing is restarted when they match).
+    Connections {
+        target: ShellSettings
+        function onLoadedChanged() { if (ShellSettings.loaded) root.save(root.off); }
+    }
+    Component.onCompleted: if (ShellSettings.loaded) save(off)
+
+    function setHeadsetMics(allowed) {
+        ShellSettings.set("headsetMics", allowed);
+        Qt.callLater(() => save(off));
+    }
 
     function describe(node) {
         return node.description || node.nickname || node.name;
@@ -121,7 +137,7 @@ Singleton {
         // plays in full quality, to switch it to its call mode when an app wants the mic. Without
         // that switching (for every headset: there's no per-device way), it's only there while
         // the headset is put in call mode by hand.
-        const headsetMic = devices.some(device => device.input && device.name.startsWith("bluez_input."));
+        const headsetMic = !headsetMics || devices.some(device => device.input && device.name.startsWith("bluez_input."));
         const text = [
             "# Written by Graphite's Control Panel (Sound): devices turned off, which no app can use.",
             "monitor.alsa.rules = [", rule, "]",
@@ -131,6 +147,7 @@ Singleton {
         // Bluetooth headphones drop to call quality when the sound service restarts under them,
         // so the ones connected are connected again afterwards.
         writer.command = ["sh", "-c", [
+            'printf %s "$2" | cmp -s - "$1/50-graphite-off.conf" && exit 0',
             'mkdir -p "$1" && printf %s "$2" > "$1/50-graphite-off.conf" || exit 1',
             'connected=$(bluetoothctl devices Connected 2>/dev/null | awk \'{ print $2 }\')',
             "systemctl --user restart wireplumber",
