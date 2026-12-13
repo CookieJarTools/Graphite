@@ -45,6 +45,20 @@ if [ ! -f "$portals" ]; then
     printf '[preferred]\ndefault=hyprland;gtk\norg.freedesktop.impl.portal.Settings=gtk\norg.freedesktop.impl.portal.FileChooser=nautilus;gtk\n' > "$portals"
 fi
 sed -i 's/^org.freedesktop.impl.portal.FileChooser=gtk$/org.freedesktop.impl.portal.FileChooser=nautilus;gtk/' "$portals"
+# The portal starts Files as it starts (asking it what it can pick), and Files, as it starts,
+# asks the portal for the light or dark look: each waits on the other until Files gives up 25
+# seconds later, and until then no app that asks the portal anything (most of them, as they
+# open) shows a window. Files started by the portal reads the look from GNOME's settings
+# instead, which is where the portal reads it from anyway.
+services="$HOME/.local/share/dbus-1/services"
+nautilus_service='[D-BUS Service]
+Name=org.gnome.Nautilus
+Exec=/usr/bin/env GDK_DEBUG=no-portals ADW_DISABLE_PORTAL=1 /usr/bin/nautilus --gapplication-service'
+if command -v nautilus >/dev/null && [ "$(cat "$services/org.gnome.Nautilus.service" 2>/dev/null)" != "$nautilus_service" ]; then
+    mkdir -p "$services"
+    printf '%s\n' "$nautilus_service" > "$services/org.gnome.Nautilus.service"
+    busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus ReloadConfig >/dev/null 2>&1
+fi
 
 # One document portal only. A second D-Bus session (dbus-run-session, as tests start) would
 # start its own on the same folder, $XDG_RUNTIME_DIR/doc, unmounting the session's as it
@@ -52,7 +66,6 @@ sed -i 's/^org.freedesktop.impl.portal.FileChooser=gtk$/org.freedesktop.impl.por
 # their files. The session's bus starts the portal through systemd (SystemdService) and never
 # reads Exec; any other bus does, and is refused. portal-guard.sh puts the folder back should
 # it go some other way.
-services="$HOME/.local/share/dbus-1/services"
 if [ ! -f "$services/org.freedesktop.portal.Documents.service" ]; then
     mkdir -p "$services"
     printf '[D-BUS Service]\nName=org.freedesktop.portal.Documents\nExec=/bin/false\nSystemdService=xdg-document-portal.service\n' > "$services/org.freedesktop.portal.Documents.service"
