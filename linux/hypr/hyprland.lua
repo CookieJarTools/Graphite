@@ -27,8 +27,12 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("bash \"$HOME/.config/quickshell/graphite/../system/shell.sh\"")
     -- Idle (lock, screen off, sleep: the Control Panel writes its settings) and startup apps.
     hl.exec_cmd("hypridle")
-    -- Files, started in the background so its window opens at once when asked for.
-    hl.exec_cmd("nautilus --gapplication-service")
+    -- Files, started in the background so its window opens at once when asked for. It starts
+    -- as the portal does, and the portal asks it what it can pick while it asks the portal for
+    -- the light or dark look: each would wait on the other for 25 seconds, and every app opened
+    -- meanwhile with them. It reads the look from GNOME's settings instead (as session.sh has
+    -- it do when the portal starts it).
+    hl.exec_cmd("env GDK_DEBUG=no-portals ADW_DISABLE_PORTAL=1 nautilus --gapplication-service")
     hl.exec_cmd("bash \"$HOME/.config/quickshell/graphite/../system/autostart.sh\"")
     -- Apps from Flathub stop opening when the document portal's folder goes: it's put back.
     hl.exec_cmd("bash \"$HOME/.config/quickshell/graphite/../system/portal-guard.sh\"")
