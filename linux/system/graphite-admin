@@ -21,6 +21,9 @@
 #   package-remove NAME                  one of them uninstalled (never the system's own parts)
 #   flatpak-remove APP_ID                an app from Flathub installed for everyone
 #   clean                                old package downloads and logs
+#   driver-rollback                      NVIDIA's driver back to the version before, and held
+#   driver-hold on|off                   NVIDIA's driver held where it is, or let go (driver-rollback)
+#   firmware-update                      every device's firmware updates from fwupd (LVFS)
 #   dynamic-disks                        Windows dynamic disks readable: their volumes opened,
 #                                        now and at every start
 #   dynamic-to-basic DISK                a Windows dynamic disk with one volume made a basic disk,
@@ -249,6 +252,24 @@ case "$verb" in
         paccache -ruk0 >/dev/null 2>&1 || true
         journalctl --vacuum-size=200M >/dev/null 2>&1 || true
         flatpak uninstall --system --unused -y --noninteractive >/dev/null 2>&1 || true
+        ;;
+    driver-rollback)
+        /usr/local/lib/graphite/driver-rollback
+        ;;
+    driver-hold)
+        case "${1:-}" in
+            on) /usr/local/lib/graphite/driver-rollback --hold ;;
+            off) /usr/local/lib/graphite/driver-rollback --release ;;
+            *) exit 2 ;;
+        esac
+        ;;
+    firmware-update)
+        needs fwupdmgr fwupd
+        fwupdmgr refresh --force >/dev/null 2>&1 || true
+        # 2: nothing to update.
+        code=0
+        fwupdmgr update --assume-yes --no-reboot-check >/dev/null 2>&1 || code=$?
+        [ "$code" = 0 ] || [ "$code" = 2 ] || { echo "The firmware update didn't finish." >&2; exit 1; }
         ;;
     dynamic-disks)
         # Windows' own layout for some drives, which Linux reads with Arch's ldmtool (libldm):

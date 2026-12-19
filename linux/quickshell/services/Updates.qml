@@ -47,7 +47,7 @@ Singleton {
     readonly property bool autoUpdates: ShellSettings.values ? !!ShellSettings.values.autoUpdates : false
 
     // Graphite's system parts in this copy, as install.sh records the ones it put in place.
-    readonly property string partsHash: `cd -P "${linux}/system" && cat graphite-admin system-update aur-update pin-check boot-setup.sh *.service *.timer *.policy *.rules *.conf ../windows/autounattend.xml ../windows/oem/Graphite/*.ps1 2>/dev/null | sha256sum | cut -d' ' -f1`
+    readonly property string partsHash: `cd -P "${linux}/system" && cat graphite-admin system-update aur-update driver-rollback pin-check boot-setup.sh *.service *.timer *.policy *.rules *.conf *.hook ../windows/autounattend.xml ../windows/oem/Graphite/*.ps1 2>/dev/null | sha256sum | cut -d' ' -f1`
     // A shell line for whatever needs the newest graphite-admin: the system parts put in place
     // first when this copy has moved on (one password covers both: polkit keeps it a while).
     readonly property string partsFirst: `[ "$(${partsHash})" = "$(cat /var/lib/graphite/system-parts 2>/dev/null)" ] || pkexec /usr/local/lib/graphite/graphite-admin install >/dev/null || exit 1`
@@ -62,6 +62,8 @@ Singleton {
         id: checker
         command: ["bash", "-c", [
             "echo '== packages'; command -v checkupdates >/dev/null && checkupdates 2>/dev/null",
+            // What the Drivers page holds back (driver-rollback): updates skip it, so it isn't counted.
+            "echo '== held'; sed -n 's/^IgnorePkg *= *//p' /etc/pacman.d/graphite-hold.conf 2>/dev/null | tr ' ' '\\n'",
             `echo '== aur'; python3 -I "${root.linux}/system/aur-update" --check 2>/dev/null`,
             "echo '== apps'; flatpak remote-ls --updates --user --columns=application 2>/dev/null; flatpak remote-ls --updates --system --columns=application 2>/dev/null",
             // Never asking for a sign-in: the shell started on tty1, where git would wait for one forever.
@@ -82,7 +84,8 @@ Singleton {
                     } else if (current && line.trim()) sections[current].push(line.trim());
                 }
                 const before = root.total;
-                root.packages = sections.packages || [];
+                const held = sections.held || [];
+                root.packages = (sections.packages || []).filter(line => !held.includes(line.split(" ")[0]));
                 root.aur = sections.aur || [];
                 root.appCount = (sections.apps || []).filter(line => line.includes(".")).length;
                 root.deskCount = parseInt((sections.desk || ["0"])[0]) || 0;
