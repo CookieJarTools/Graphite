@@ -1,0 +1,137 @@
+#!/usr/bin/env bash
+# NVIDIA's graphics driver back to the version before, for when a new one crashes the computer,
+# and held there so updates leave it alone until it's let go. Installed root-owned in
+# /usr/local/lib/graphite (install.sh) and run as root through graphite-admin:
+#   driver-rollback --check     (as anyone) "CURRENT PREVIOUS HELD": the driver's version now,
+#                               the one before it ("-" when none is known), and "held" or "-"
+#   driver-rollback             the previous version put back, and held
+#   driver-rollback --hold      the version now held: updates skip it
+#   driver-rollback --release   the hold let go: the next update brings the newest driver
+#
+# The version before comes from pacman's log, its packages from pacman's cache or else the Arch
+# Linux Archive (pacman checks their signatures either way). NVIDIA's kernel part (nvidia-open,
+# not the -dkms kind) is built for one kernel, so that kernel comes back with it and is held too.
+# NVIDIA's driver is in the initramfs (boot-setup.sh), so that's made again.
+set -euo pipefail
+log=/var/log/pacman.log
+cache=/var/cache/pacman/pkg
+archive=https://archive.archlinux.org/packages
+hold=/etc/pacman.d/graphite-hold.conf
+
+flavour=""
+for package in nvidia-open nvidia-open-dkms nvidia nvidia-dkms; do
+    pacman -Q "$package" >/dev/null 2>&1 && { flavour="$package"; break; }
+done
+if [ -z "$flavour" ] || ! pacman -Q nvidia-utils >/dev/null 2>&1; then
+    [ "${1:-}" = --check ] && exit 0
+    echo "NVIDIA's driver isn't installed." >&2
+    exit 2
+fi
+
+upstream() { local version="${1#*:}"; echo "${version%-*}"; }
+installed() { pacman -Q "$1" 2>/dev/null | cut -d' ' -f2; }
+current="$(installed nvidia-utils)"
+
+# Every version of a package that pacman's log has seen.
+seen() {
+    sed -nE "s/.*\[ALPM\] (installed|upgraded|downgraded|reinstalled) $1 \(([^ )]+)( -> ([^ )]+))?\).*/\2\n\4/p" "$log" 2>/dev/null | grep . | sort -u
+}
+
+# The newest version older than this one, of the driver itself (not a rebuild of the same one).
+previous=""
+while read -r version; do
+    [ -n "$version" ] || continue
+    [ "$(upstream "$version")" != "$(upstream "$current")" ] || continue
+    [ "$(vercmp "$version" "$current")" -lt 0 ] || continue
+    if [ -z "$previous" ] || [ "$(vercmp "$version" "$previous")" -gt 0 ]; then previous="$version"; fi
+done < <(seen nvidia-utils)
+
+# What a hold covers: every NVIDIA package installed, and for a kernel part built for one
+# kernel, that kernel.
+held_packages() {
+    local package
+    for package in "$flavour" nvidia-utils lib32-nvidia-utils nvidia-settings opencl-nvidia lib32-opencl-nvidia; do
+        pacman -Q "$package" >/dev/null 2>&1 && echo "$package"
+    done
+    case "$flavour" in
+        *-dkms) ;;
+        *) echo linux; pacman -Q linux-headers >/dev/null 2>&1 && echo linux-headers ;;
+    esac
+    return 0
+}
+
+hold_set() {
+    install -d -m 755 /etc/pacman.d
+    if [ -n "$1" ]; then
+        printf '# Graphite (Control Panel, Drivers): updates leave these alone until let go.\nIgnorePkg = %s\n' "$1" > "$hold"
+    else
+        printf '# Graphite (Control Panel, Drivers): nothing held.\n' > "$hold"
+    fi
+    chmod 644 "$hold"
+    grep -q "^Include = $hold" /etc/pacman.conf || sed -i "/^\[options\]/a Include = $hold" /etc/pacman.conf
+}
+
+case "${1:-}" in
+    --check)
+        grep -qs '^IgnorePkg.*nvidia' "$hold" && state=held || state=-
+        echo "$(upstream "$current") $([ -n "$previous" ] && upstream "$previous" || echo -) $state"
+        exit 0
+        ;;
+    --hold)
+        hold_set "$(held_packages | tr '\n' ' ' | sed 's/ $//')"
+        exit 0
+        ;;
+    --release)
+        hold_set ""
+        exit 0
+        ;;
+    "") ;;
+    *) echo "Unknown request." >&2; exit 2 ;;
+esac
+
+[ "$(id -u)" = 0 ] || { echo "Run as root." >&2; exit 1; }
+[ -n "$previous" ] || { echo "There's no earlier driver to go back to." >&2; exit 2; }
+want="$(upstream "$previous")"
+
+# A package's file at a version: from the cache when it's there, else downloaded to it.
+package_file() {
+    local name="$1" version="$2" file
+    for file in "$cache/$name-$version-x86_64.pkg.tar.zst" "$cache/$name-$version-x86_64.pkg.tar.xz"; do
+        [ -f "$file" ] && { echo "$file"; return 0; }
+    done
+    pacman -Uw --noconfirm "$archive/${name:0:1}/$name/$name-$version-x86_64.pkg.tar.zst" >/dev/null 2>&1 \
+        || { echo "Couldn't get $name $version. Is the internet on?" >&2; exit 1; }
+    echo "$cache/$name-$version-x86_64.pkg.tar.zst"
+}
+
+# Each NVIDIA package at the newest build of that version the log has seen.
+files=()
+for package in "$flavour" nvidia-utils lib32-nvidia-utils nvidia-settings opencl-nvidia lib32-opencl-nvidia; do
+    pacman -Q "$package" >/dev/null 2>&1 || continue
+    version=""
+    while read -r candidate; do
+        [ -n "$candidate" ] && [ "$(upstream "$candidate")" = "$want" ] || continue
+        if [ -z "$version" ] || [ "$(vercmp "$candidate" "$version")" -gt 0 ]; then version="$candidate"; fi
+    done < <(seen "$package")
+    [ -n "$version" ] || { echo "$package $want isn't known here, so the driver can't go back." >&2; exit 2; }
+    files+=("$(package_file "$package" "$version")")
+done
+
+# The kernel the kernel part was built for, when it isn't the one installed.
+case "$flavour" in
+    *-dkms) ;;
+    *)
+        modules="$(bsdtar -tf "${files[0]}" 2>/dev/null | sed -nE 's|^usr/lib/modules/([^/]+)/.*|\1|p' | grep -v '^extramodules' | head -1)"
+        [ -n "$modules" ] || { echo "Couldn't tell which kernel that driver needs." >&2; exit 2; }
+        kernel="$(sed -E 's/-([^-]+)-([0-9]+)$/.\1-\2/' <<<"$modules")"
+        if [ "$(installed linux)" != "$kernel" ]; then
+            files+=("$(package_file linux "$kernel")")
+            pacman -Q linux-headers >/dev/null 2>&1 && files+=("$(package_file linux-headers "$kernel")")
+        fi
+        ;;
+esac
+
+pacman -U --noconfirm "${files[@]}" >/dev/null
+hold_set "$(held_packages | tr '\n' ' ' | sed 's/ $//')"
+grep -qs '^MODULES=.*nvidia' /etc/mkinitcpio.conf && mkinitcpio -P >/dev/null 2>&1
+exit 0

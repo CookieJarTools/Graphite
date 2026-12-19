@@ -1,0 +1,20 @@
+# Graphite (system/install.sh): NVIDIA's driver is in the initramfs (boot-setup.sh), so the
+# initramfs is made again whenever the driver changes. Without it, a new driver's apps half
+# would meet the old kernel half at the next start, and the desktop crashes.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Type = Package
+Target = nvidia
+Target = nvidia-open
+Target = nvidia-dkms
+Target = nvidia-open-dkms
+Target = nvidia-utils
+
+[Action]
+Description = Updating the initramfs for NVIDIA's driver...
+Depends = mkinitcpio
+When = PostTransaction
+NeedsTargets
+Exec = /bin/sh -c 'grep -qs "^MODULES=.*nvidia" /etc/mkinitcpio.conf || exit 0; while read -r package; do [ "$package" = linux ] && exit 0; done; /usr/bin/mkinitcpio -P'
