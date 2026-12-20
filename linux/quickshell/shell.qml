@@ -134,6 +134,7 @@ ShellRoot {
     CaptureTool {}
     VolumePopup {}
     MusicPlayer {}
+    GalleryViewer {}
 
     LockScreen {}
 

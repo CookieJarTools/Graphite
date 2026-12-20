@@ -27,7 +27,7 @@ Singleton {
 
     // The shell's own windows all have Quickshell's app id; those that are apps of their own
     // (with a desktop entry from apps/register.sh) are told apart by their title.
-    readonly property var shellApps: ({ "Music": "graphite-music", "Task Manager": "graphite-taskmanager", "Control Panel": "graphite-controlpanel" })
+    readonly property var shellApps: ({ "Music": "graphite-music", "Gallery": "graphite-gallery", "Task Manager": "graphite-taskmanager", "Control Panel": "graphite-controlpanel" })
 
     function windowKey(appId, title) {
         if (appId === "org.quickshell" && shellApps[title]) return shellApps[title];

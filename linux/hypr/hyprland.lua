@@ -282,6 +282,8 @@ if hl.plugin.hyprbars then
     hl.window_rule({ match = { class = "^steam$" }, ["hyprbars:no_bar"] = true })
     -- The shell's music player draws its own close button and moves by its top (MusicWindow.qml).
     hl.window_rule({ match = { class = "^org\\.quickshell$", title = "^Music$" }, ["hyprbars:no_bar"] = true })
+    -- And so does the Gallery (GalleryWindow.qml).
+    hl.window_rule({ match = { class = "^org\\.quickshell$", title = "^Gallery$" }, ["hyprbars:no_bar"] = true })
     -- Nor do the apps whose bar was hidden from the taskbar's menu (Taskbar.setTitleBar).
     local hidden = io.open((os.getenv("HOME") or "") .. "/.config/graphite/no-titlebar")
     if hidden then

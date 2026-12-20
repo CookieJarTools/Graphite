@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Makes install-app.sh the opener for app downloads (.deb, AppImage, Flatpak, Arch packages),
 # so the browser's "Open" or a double click in Files installs them; audio files open in the
-# shell's music player (../music/open.sh), which is in the launcher as Music too; folders, pictures, PDFs and
-# videos open in the desktop's own apps; Files gets folder sizes, a Drives place and Delete
+# shell's music player (../music/open.sh), which is in the launcher as Music too; pictures and videos
+# in the shell's Gallery (../gallery/open.sh), in the launcher as Gallery; folders and PDFs open in
+# the desktop's own apps; Files gets folder sizes, a Drives place and Delete
 # Permanently; and adds Flathub for the app store. The shell runs this at start; it is quick and safe to repeat.
 here="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
 applications="$HOME/.local/share/applications"
@@ -66,7 +67,25 @@ ENTRY
 
 command -v xdg-mime >/dev/null && xdg-mime default graphite-music.desktop $audio
 
-# Folders, pictures, documents and videos open in the desktop's own apps rather than in the
+pictures="image/png image/jpeg image/pjpeg image/gif image/webp image/bmp image/x-bmp image/svg+xml image/tiff \
+image/avif image/heic image/heif image/jxl image/x-icon image/vnd.microsoft.icon image/x-tga"
+videos="video/mp4 video/x-m4v video/x-matroska video/webm video/quicktime video/x-msvideo video/x-ms-wmv \
+video/x-flv video/mpeg video/mp2t video/3gpp video/ogg"
+
+cat > "$applications/graphite-gallery.desktop" <<ENTRY
+[Desktop Entry]
+Type=Application
+Name=Gallery
+Comment=Look through photos and play videos
+Icon=graphite-gallery
+Exec=bash "$here/../gallery/open.sh" %f
+Categories=Graphics;Viewer;AudioVideo;Video;Player;
+MimeType=$(tr ' ' ';' <<<"$pictures $videos" | tr -s ';');
+ENTRY
+
+command -v xdg-mime >/dev/null && xdg-mime default graphite-gallery.desktop $pictures $videos
+
+# Folders and documents open in the desktop's own apps rather than in the
 # terminal (Kitty's "kitty-open" claims folders, pictures and text); a choice of the person's own stays.
 prefer() {
     local app="$1" type current
@@ -81,9 +100,7 @@ prefer() {
 }
 if command -v xdg-mime >/dev/null; then
     prefer org.gnome.Nautilus.desktop inode/directory
-    prefer org.gnome.Loupe.desktop image/png image/jpeg image/gif image/webp image/bmp image/svg+xml image/tiff image/avif image/heic
     prefer org.gnome.Papers.desktop application/pdf
-    prefer io.github.celluloid_player.Celluloid.desktop video/mp4 video/x-matroska video/webm video/quicktime video/x-msvideo
 fi
 command -v update-desktop-database >/dev/null && update-desktop-database "$applications" 2>/dev/null
 
